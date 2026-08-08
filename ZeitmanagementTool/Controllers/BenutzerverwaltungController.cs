@@ -299,7 +299,11 @@ namespace ZeitmanagementTool.Controllers
         // Bereitet die Rollenauswahl für die Views vor. Alle verfügbaren Rollen werden bereitgestellt, und die aktuell ausgewählte Rolle wird markiert, damit sie im Dropdown korrekt angezeigt wird.
         private void SetRoleSelection(string? selectedRole = null)
         {
-            ViewBag.RoleOptions = new SelectList(RoleNames.All, selectedRole ?? RoleNames.Employee);
+            // Value = technischer Rollenname (Identity), Text = deutscher Anzeigename.
+            var options = RoleNames.All
+                .Select(r => new SelectListItem(RoleNames.DisplayName(r), r))
+                .ToList();
+            ViewBag.RoleOptions = new SelectList(options, "Value", "Text", selectedRole ?? RoleNames.Employee);
         }
 
         // Fügt Fehler aus IdentityResult zum ModelState hinzu, damit sie in der View angezeigt werden können. Dies ermöglicht eine konsistente Fehlerbehandlung und -anzeige in den Views, z.B. bei ungültigen Passwörtern oder fehlgeschlagenen Rollenzuweisungen.

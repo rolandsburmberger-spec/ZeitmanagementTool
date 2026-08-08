@@ -1,38 +1,57 @@
-﻿@model IEnumerable<ZeitmanagementTool.Models.Kunde>
+@model IEnumerable<ZeitmanagementTool.Models.Kunde>
 
 @{
     ViewData["Title"] = "Kundenarchiv";
 }
 
-<h1>Kundenarchiv</h1>
+<div class="page-header">
+    <h1>Kundenarchiv</h1>
+    <div class="page-header-actions">
+        <a asp-action="Index" class="btn btn-secondary btn-sm">Zurück zur Liste</a>
+    </div>
+</div>
 
-<p>
-    <a asp-action="Index" class="btn btn-outline-secondary">Zurück zur aktiven Liste</a>
-</p>
+@if (TempData["KundeMessage"] is string kundeMessage)
+{
+    <div class="alert alert-success">@kundeMessage</div>
+}
 
-<table class="table">
-    <thead>
-        <tr>
-            <th>Name</th>
-            <th>Archiviert am</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-    @foreach (var item in Model)
-    {
-        <tr>
-            <td>@item.Name</td>
-            <td>@item.ArchivedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
-            <td>
-                <a asp-action="Details" asp-route-id="@item.Id">Details</a> |
-                <form asp-action="Restore" method="post" class="d-inline">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="id" value="@item.Id" />
-                    <button type="submit" class="btn btn-link p-0 align-baseline">Wiederherstellen</button>
-                </form>
-            </td>
-        </tr>
-    }
-    </tbody>
-</table>
+<div class="table-responsive">
+    <table class="table ztm-table mb-0">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Archiviert am</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (!Model.Any())
+            {
+                <tr>
+                    <td colspan="3" class="text-muted fst-italic py-4 text-center">Keine archivierten Kunden vorhanden.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td class="fw-medium">@item.Name</td>
+                        <td>@item.ArchivedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>
+                            <div class="d-flex gap-1 flex-nowrap">
+                                <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Details</a>
+                                <form asp-action="Restore" method="post" class="m-0">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Wiederherstellen</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>

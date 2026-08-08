@@ -1,28 +1,37 @@
-﻿@model ZeitmanagementTool.ViewModels.Benutzerverwaltung.BenutzerDetailsViewModel
+@model ZeitmanagementTool.ViewModels.Benutzerverwaltung.BenutzerDetailsViewModel
+@using ZeitmanagementTool.Constants
 
 @{
     ViewData["Title"] = "Benutzerdetails";
 }
 
-<h1>Benutzerdetails</h1>
-
-<div>
-    <hr />
-    <dl class="row">
-        <dt class="col-sm-2">Name</dt>
-        <dd class="col-sm-10">@Model.VollstaendigerName</dd>
-
-        <dt class="col-sm-2">E-Mail</dt>
-        <dd class="col-sm-10">@Model.Email</dd>
-
-        <dt class="col-sm-2">Aktiv</dt>
-        <dd class="col-sm-10">@(Model.Aktiv ? "Ja" : "Nein")</dd>
-
-        <dt class="col-sm-2">Rollen</dt>
-        <dd class="col-sm-10">@string.Join(", ", Model.Rollen)</dd>
-    </dl>
+<div class="page-header">
+    <h1>Benutzerdetails</h1>
+    <div class="page-header-actions">
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">Bearbeiten</a>
+        <a asp-action="Index" class="btn btn-secondary btn-sm">Zurück zur Liste</a>
+    </div>
 </div>
-<div>
-    <a asp-action="Edit" asp-route-id="@Model.Id">Bearbeiten</a> |
-    <a asp-action="Index">Zurück zur Liste</a>
+
+<div class="ztm-card" style="max-width: 480px;">
+    <span class="detail-label">Name</span>
+    <div class="detail-value fw-medium fs-5">@Model.VollstaendigerName</div>
+
+    <span class="detail-label">E-Mail</span>
+    <div class="detail-value">@Model.Email</div>
+
+    <span class="detail-label">Status</span>
+    <div class="detail-value">
+        @if (Model.Aktiv)
+        {
+            <span class="badge bg-success">Aktiv</span>
+        }
+        else
+        {
+            <span class="badge bg-secondary">Inaktiv</span>
+        }
+    </div>
+
+    <span class="detail-label">Rollen</span>
+    <div class="detail-value">@string.Join(", ", Model.Rollen.Select(RoleNames.DisplayName))</div>
 </div>

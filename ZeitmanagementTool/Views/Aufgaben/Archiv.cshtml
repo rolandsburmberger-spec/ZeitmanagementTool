@@ -1,4 +1,4 @@
-﻿@model IEnumerable<ZeitmanagementTool.Models.Aufgabe>
+@model IEnumerable<ZeitmanagementTool.Models.Aufgabe>
 @using ZeitmanagementTool.Constants
 @using Microsoft.AspNetCore.Mvc.Rendering
 
@@ -7,77 +7,88 @@
     var kannVerwalten = User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Manager);
 }
 
-<h1>Aufgabenarchiv</h1>
+<div class="page-header">
+    <h1>Aufgabenarchiv</h1>
+    <div class="page-header-actions">
+        <a asp-action="Index" class="btn btn-secondary btn-sm">Zurück zur Liste</a>
+    </div>
+</div>
 
-<p>
-    <a asp-action="Index" class="btn btn-outline-secondary">Zurück zur aktiven Liste</a>
-</p>
+@if (TempData["AufgabeMessage"] is string aufgabeMessage)
+{
+    <div class="alert alert-success">@aufgabeMessage</div>
+}
 
-<form asp-action="Archiv" method="get" class="row g-2 align-items-end mb-3">
-    <div class="col-12 col-md-3">
-        <label class="form-label">Status</label>
-        <select name="status" class="form-select" asp-items="@(ViewData["ArchivStatusFilterOptionen"] as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>())">
-            <option value="">Alle</option>
-        </select>
-    </div>
-    <div class="col-12 col-md-3">
-        <label class="form-label">Kunde</label>
-        <select name="kundeId" class="form-select" asp-items="@(ViewData["ArchivKundeFilterOptionen"] as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>())">
-            <option value="">Alle</option>
-        </select>
-    </div>
-    <div class="col-12 col-md-3">
-        <label class="form-label">Archiviert am</label>
-        <select name="archivedSort" class="form-select" asp-items="@(ViewData["ArchivSortOptionen"] as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>())"></select>
-    </div>
-    <div class="col-12 col-md-2 d-grid">
-        <button type="submit" class="btn btn-outline-primary">Filter</button>
-    </div>
-    <div class="col-12">
-        <a asp-action="Archiv" class="btn btn-link p-0">Filter zurücksetzen</a>
-    </div>
-</form>
+<div class="filter-bar">
+    <form asp-action="Archiv" method="get" class="row g-2 align-items-end">
+        <div class="col-12 col-md-3">
+            <label class="form-label">Status</label>
+            <select name="status" class="form-select" asp-items="@(ViewData["ArchivStatusFilterOptionen"] as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>())">
+                <option value="">Alle</option>
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label">Kunde</label>
+            <select name="kundeId" class="form-select" asp-items="@(ViewData["ArchivKundeFilterOptionen"] as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>())">
+                <option value="">Alle</option>
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label">Archiviert am</label>
+            <select name="archivedSort" class="form-select" asp-items="@(ViewData["ArchivSortOptionen"] as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>())"></select>
+        </div>
+        <div class="col-12 col-md-2 d-grid">
+            <button type="submit" class="btn btn-primary">Filter</button>
+        </div>
+        <div class="col-12">
+            <a asp-action="Archiv" class="btn btn-link p-0">Filter zurücksetzen</a>
+        </div>
+    </form>
+</div>
 
-<table class="table">
-    <thead>
-        <tr>
-            <th>Titel</th>
-            <th>Status</th>
-            <th>Kunde</th>
-            <th>Archiviert am</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-        @if (!Model.Any())
-        {
+<div class="table-responsive">
+    <table class="table ztm-table mb-0">
+        <thead>
             <tr>
-                <td colspan="5" class="text-muted">Keine archivierten Aufgaben vorhanden.</td>
+                <th>Titel</th>
+                <th>Status</th>
+                <th>Kunde</th>
+                <th>Archiviert am</th>
+                <th></th>
             </tr>
-        }
-        else
-        {
-            @foreach (var item in Model)
+        </thead>
+        <tbody>
+            @if (!Model.Any())
             {
                 <tr>
-                    <td>@item.Titel</td>
-                    <td>@item.Status</td>
-                    <td>@item.Kunde?.Name</td>
-                    <td>@item.ArchivedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
-                    <td>
-                        <a asp-action="Details" asp-route-id="@item.AufgabeId">Details</a>
-                        @if (kannVerwalten)
-                        {
-                            @: |
-                            <form asp-action="Restore" method="post" class="d-inline">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="id" value="@item.AufgabeId" />
-                                <button type="submit" class="btn btn-link p-0 align-baseline">Wiederherstellen</button>
-                            </form>
-                        }
-                    </td>
+                    <td colspan="5" class="text-muted fst-italic py-4 text-center">Keine archivierten Aufgaben vorhanden.</td>
                 </tr>
             }
-        }
-    </tbody>
-</table>
+            else
+            {
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td class="fw-medium">@item.Titel</td>
+                        <td>@item.Status</td>
+                        <td>@item.Kunde?.Name</td>
+                        <td>@item.ArchivedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>
+                            <div class="d-flex gap-1 flex-nowrap">
+                                <a asp-action="Details" asp-route-id="@item.AufgabeId" class="btn btn-sm btn-outline-primary">Details</a>
+                                @if (kannVerwalten)
+                                {
+                                    <form asp-action="Restore" method="post" class="m-0">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@item.AufgabeId" />
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">Wiederherstellen</button>
+                                    </form>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>

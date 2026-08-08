@@ -111,15 +111,23 @@
                     var prioLabel = PrioLabel(item.Prioritaet);
                     var statusBadge = StatusBadgeClass(item.Status);
 
+                    // Erledigte Aufgaben bekommen keine Fälligkeits-Einfärbung mehr.
                     var faelligkeitsCss = string.Empty;
-                    if (item.Faelligkeitsdatum.HasValue)
+                    int? tageUeberfaellig = null;
+                    var istErledigt = string.Equals(item.Status, ZeitmanagementTool.Models.Aufgabe.StatusErledigt, StringComparison.OrdinalIgnoreCase);
+                    if (item.Faelligkeitsdatum.HasValue && !istErledigt)
                     {
                         var tageBisFaellig = (item.Faelligkeitsdatum.Value.Date - DateTime.Today).Days;
-                        if (tageBisFaellig >= 1 && tageBisFaellig <= 14)
+                        if (tageBisFaellig < 0)
+                        {
+                            faelligkeitsCss = "deadline-overdue";
+                            tageUeberfaellig = -tageBisFaellig;
+                        }
+                        else if (tageBisFaellig <= 14)
                         {
                             faelligkeitsCss = "deadline-urgent";
                         }
-                        else if (tageBisFaellig >= 15 && tageBisFaellig <= 28)
+                        else if (tageBisFaellig <= 28)
                         {
                             faelligkeitsCss = "deadline-soon";
                         }
@@ -135,7 +143,13 @@
                         </td>
                         <td>@item.Kunde?.Name</td>
                         <td>@item.ZugewiesenerBenutzer?.VollstaendigerName</td>
-                        <td class="@faelligkeitsCss">@(item.Faelligkeitsdatum?.ToString("dd.MM.yyyy") ?? "—")</td>
+                        <td class="@faelligkeitsCss">
+                            @(item.Faelligkeitsdatum?.ToString("dd.MM.yyyy") ?? "—")
+                            @if (tageUeberfaellig is int ueberfaellig)
+                            {
+                                <span class="badge bg-danger ms-1">@(ueberfaellig == 1 ? "1 Tag überfällig" : $"{ueberfaellig} Tage überfällig")</span>
+                            }
+                        </td>
                         <td>
                             <div class="d-flex gap-1 flex-nowrap">
                                 <a asp-action="Details" asp-route-id="@item.AufgabeId" class="btn btn-sm btn-outline-primary">Details</a>

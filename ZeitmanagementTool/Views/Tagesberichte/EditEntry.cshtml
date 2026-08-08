@@ -9,7 +9,7 @@
     var reportDate = ViewData["ReportDate"] as DateTime?;
 }
 
-<h1>Eintrag bearbeiten</h1>
+<div class="page-header"><h1>Eintrag bearbeiten</h1></div>
 
 <form asp-action="EditEntry" method="post" id="editEntryForm">
     <input type="hidden" name="entryId" value="@entryId" />

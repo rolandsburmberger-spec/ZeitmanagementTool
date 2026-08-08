@@ -1,5 +1,7 @@
-﻿using Microsoft.AspNetCore.HttpOverrides;
+﻿using System.Globalization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using ZeitmanagementTool.Configuration;
 using ZeitmanagementTool.Data;
@@ -15,8 +17,16 @@ args = args.Append("--hostBuilder:reloadConfigOnChange=false").ToArray();
 // Builder für die Webanwendung erstellen, um Services zu registrieren und die Middleware Pipeline(app.UseHttpsRedirection() bis app.MapControllerRoute()) zu konfigurieren.
 var builder = WebApplication.CreateBuilder(args);
 
-// MVC + Views registrieren
-builder.Services.AddControllersWithViews();
+// MVC + Views registrieren; deutsche Standardtexte für Validierungsmeldungen ohne explizite ErrorMessage
+builder.Services.AddControllersWithViews(options =>
+{
+    options.ModelMetadataDetailsProviders.Add(new ZeitmanagementTool.Configuration.GermanValidationMetadataProvider());
+    options.ModelBindingMessageProvider.SetValueMustNotBeNullAccessor(_ => "Dieses Feld ist erforderlich.");
+    options.ModelBindingMessageProvider.SetMissingBindRequiredValueAccessor(field => $"Das Feld '{field}' fehlt.");
+    options.ModelBindingMessageProvider.SetAttemptedValueIsInvalidAccessor((value, field) => $"Der Wert '{value}' ist für das Feld '{field}' ungültig.");
+    options.ModelBindingMessageProvider.SetUnknownValueIsInvalidAccessor(field => $"Der Wert für das Feld '{field}' ist ungültig.");
+    options.ModelBindingMessageProvider.SetValueIsInvalidAccessor(value => $"Der Wert '{value}' ist ungültig.");
+});
 builder.Services.AddSignalR();
 
 // Datenbank-Provider: "mysql" (Standard) für den regulären Betrieb,
@@ -115,6 +125,15 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("SeedPre
 // X-Forwarded-Proto/-For herstellen, damit HTTPS-Redirect, Cookies und Links das
 // richtige Schema verwenden. KnownNetworks/-Proxies werden geleert, weil die Proxy-IP
 // der Plattform nicht vorab bekannt ist (App nutzt Client-IPs nicht sicherheitsrelevant).
+// Einheitlich deutsche Kultur für Datums-/Zahlenformate (z. B. Wochentagsnamen wie "Samstag").
+var germanCulture = new CultureInfo("de-DE");
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture(germanCulture),
+    SupportedCultures = [germanCulture],
+    SupportedUICultures = [germanCulture]
+});
+
 var forwardedHeaders = new ForwardedHeadersOptions
 {
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto

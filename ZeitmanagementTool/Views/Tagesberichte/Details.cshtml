@@ -70,7 +70,7 @@
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@Model.TagesberichtId" />
                             <input type="hidden" name="status" value="@status" />
-                            <button type="submit" class="btn @(Model.Tagesstatus == status ? "btn-light" : "btn-outline-light") btn-sm">@status</button>
+                            <button type="submit" class="btn @(Model.Tagesstatus == status ? "btn-primary" : "btn-outline-secondary") btn-sm">@status</button>
                         </form>
                     }
                 </div>
@@ -116,7 +116,7 @@
                     }
                 </div>
                 <div class="col-md-3 d-grid">
-                    <button type="submit" class="btn btn-outline-light">Zeitdaten speichern</button>
+                    <button type="submit" class="btn btn-primary">Zeitdaten speichern</button>
                 </div>
             </div>
         </form>
@@ -195,8 +195,8 @@
                 <span class="text-secondary">@Model.Eintraege.Count Einträge</span>
             </div>
             <div>
-                <a asp-action="Details" asp-route-id="@Model.TagesberichtId" asp-route-taskSort="desc" class="btn btn-sm @(Model.TaskSortOrder == "desc" ? "btn-light" : "btn-outline-light")">Neueste zuerst</a>
-                <a asp-action="Details" asp-route-id="@Model.TagesberichtId" asp-route-taskSort="asc" class="btn btn-sm @(Model.TaskSortOrder == "asc" ? "btn-light" : "btn-outline-light")">Älteste zuerst</a>
+                <a asp-action="Details" asp-route-id="@Model.TagesberichtId" asp-route-taskSort="desc" class="btn btn-sm @(Model.TaskSortOrder == "desc" ? "btn-primary" : "btn-outline-secondary")">Neueste zuerst</a>
+                <a asp-action="Details" asp-route-id="@Model.TagesberichtId" asp-route-taskSort="asc" class="btn btn-sm @(Model.TaskSortOrder == "asc" ? "btn-primary" : "btn-outline-secondary")">Älteste zuerst</a>
             </div>
         </div>
 
@@ -284,7 +284,7 @@
                                        asp-route-tagesberichtId="@Model.TagesberichtId"
                                        asp-route-entryId="@item.Id"
                                        asp-route-taskSort="@Model.TaskSortOrder"
-                                       class="btn btn-sm btn-outline-light">Bearbeiten</a>
+                                       class="btn btn-sm btn-outline-secondary">Bearbeiten</a>
 
                                     <form asp-action="DeleteEntry" method="post" class="m-0">
                                         @Html.AntiForgeryToken()

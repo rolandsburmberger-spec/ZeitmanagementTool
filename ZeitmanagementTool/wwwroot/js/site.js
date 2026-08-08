@@ -1,4 +1,23 @@
-﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-// for details on configuring this project to bundle and minify static web assets.
+// Doppelsubmit-Schutz: Sobald ein Formular tatsächlich abgeschickt wird, werden seine
+// Submit-Buttons gesperrt, damit Mehrfachklicks keine doppelten Anfragen auslösen.
+// Der Timeout stellt sicher, dass der Button-Wert noch mit serialisiert wird und
+// clientseitig abgelehnte Submits (jQuery Validation, preventDefault) nicht sperren.
+document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!(form instanceof HTMLFormElement)) {
+        return;
+    }
 
-// Write your JavaScript code.
+    window.setTimeout(function () {
+        if (e.defaultPrevented) {
+            return;
+        }
+
+        form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (btn) {
+            btn.disabled = true;
+            if (btn.tagName === 'BUTTON' && btn.dataset.savingText) {
+                btn.textContent = btn.dataset.savingText;
+            }
+        });
+    }, 0);
+});

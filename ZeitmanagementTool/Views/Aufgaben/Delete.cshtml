@@ -1,29 +1,36 @@
-﻿@model ZeitmanagementTool.Models.Aufgabe
+@model ZeitmanagementTool.Models.Aufgabe
 
 @{
     ViewData["Title"] = "Aufgabe archivieren";
 }
 
-<h1>Aufgabe archivieren</h1>
+<div class="page-header">
+    <h1>Aufgabe archivieren</h1>
+    <a asp-action="Index" class="btn btn-secondary btn-sm">Zurück zur Liste</a>
+</div>
 
-<p>Bist du sicher, dass du diese Aufgabe archivieren möchtest?</p>
+<div class="ztm-card" style="max-width: 560px;">
+    <div class="alert alert-warning mb-3">
+        Soll diese Aufgabe wirklich archiviert werden? Sie kann jederzeit aus dem Archiv wiederhergestellt werden.
+    </div>
 
-<dl class="row">
-    <dt class="col-sm-3">Titel</dt>
-    <dd class="col-sm-9">@Model.Titel</dd>
+    <span class="detail-label">Titel</span>
+    <div class="detail-value fw-medium">@Model.Titel</div>
 
-    <dt class="col-sm-3">Status</dt>
-    <dd class="col-sm-9">@Model.Status</dd>
+    <span class="detail-label">Status</span>
+    <div class="detail-value">@Model.Status</div>
 
-    <dt class="col-sm-3">Kunde</dt>
-    <dd class="col-sm-9">@Model.Kunde?.Name</dd>
+    <span class="detail-label">Kunde</span>
+    <div class="detail-value">@Model.Kunde?.Name</div>
 
-    <dt class="col-sm-3">Zugewiesener Mitarbeiter</dt>
-    <dd class="col-sm-9">@Model.ZugewiesenerBenutzer?.VollstaendigerName</dd>
-</dl>
+    <span class="detail-label">Zugewiesener Mitarbeiter</span>
+    <div class="detail-value">@Model.ZugewiesenerBenutzer?.VollstaendigerName</div>
 
-<form asp-action="Delete" method="post">
-    <input type="hidden" asp-for="AufgabeId" />
-    <button type="submit" class="btn btn-danger">Archivieren</button>
-    <a asp-action="Index" class="btn btn-secondary">Abbrechen</a>
-</form>
+    <form asp-action="Delete" method="post">
+        <input type="hidden" asp-for="AufgabeId" />
+        <div class="d-flex gap-2 mt-3">
+            <button type="submit" class="btn btn-danger">Archivieren</button>
+            <a asp-action="Index" class="btn btn-secondary">Abbrechen</a>
+        </div>
+    </form>
+</div>

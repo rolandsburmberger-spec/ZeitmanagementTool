@@ -53,7 +53,9 @@ namespace ZeitmanagementTool.Models
                     pause += (int)Math.Max(0, Math.Round((DateTime.UtcNow - PauseStartzeit.Value).TotalMinutes));
                 }
 
-                return Math.Max(0, total - pause);
+                // Abgeschlossene Erfassungen zählen mindestens 1 Minute (analog zur Tagesbericht-Buchung).
+                var minimum = Endzeit.HasValue ? 1 : 0;
+                return Math.Max(minimum, total - pause);
             }
         }
     }

@@ -450,14 +450,9 @@ namespace ZeitmanagementTool.Controllers
                 entry.PauseGesamtMinuten = entry.PauseGesamtSekunden / 60;
             }
 
+            // Auch Buchungen unter einer Minute werden gespeichert (Tagesbericht rundet auf 1 Minute auf),
+            // damit Start→Stop nie kommentarlos ins Leere läuft.
             var nettoSek = Math.Max(0, (int)(now - entry.Startzeit).TotalSeconds - entry.PauseGesamtSekunden);
-            if (nettoSek < 60)
-            {
-                _context.Zeiterfassungen.Remove(entry);
-                await _context.SaveChangesAsync();
-                TempData["TrackingMessage"] = "Zeiterfassung unter 1 Minute – nicht gespeichert.";
-                return RedirectToLocal(returnUrl, "Details", "Aufgaben", new { id = aufgabeId });
-            }
 
             entry.Endzeit = now;
             entry.IstAktiv = false;
@@ -471,7 +466,9 @@ namespace ZeitmanagementTool.Controllers
 
             await _context.SaveChangesAsync();
 
-            TempData["TrackingMessage"] = "Zeiterfassung gestoppt.";
+            TempData["TrackingMessage"] = nettoSek < 60
+                ? "Zeiterfassung gestoppt – Buchung unter 1 Minute wurde auf 1 Minute aufgerundet."
+                : "Zeiterfassung gestoppt.";
             return RedirectToLocal(returnUrl, "Details", "Aufgaben", new { id = aufgabeId });
         }
 
@@ -889,7 +886,8 @@ namespace ZeitmanagementTool.Controllers
             var existing = await _context.TagesberichtEintraege
                 .FirstOrDefaultAsync(e => e.TagesberichtId == tracking.TagesberichtId && e.Titel.StartsWith(markerPrefix));
 
-            var duration = Math.Max(0, (int)Math.Round((tracking.Endzeit.Value - tracking.Startzeit).TotalMinutes) - tracking.PauseGesamtMinuten);
+            // Mindestens 1 Minute buchen, damit auch Kurz-Erfassungen im Tagesbericht sichtbar sind.
+            var duration = Math.Max(1, (int)Math.Round((tracking.Endzeit.Value - tracking.Startzeit).TotalMinutes) - tracking.PauseGesamtMinuten);
 
             if (existing == null)
             {

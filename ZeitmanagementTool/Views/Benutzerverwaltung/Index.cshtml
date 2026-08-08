@@ -1,38 +1,67 @@
-﻿@model IEnumerable<ZeitmanagementTool.ViewModels.Benutzerverwaltung.BenutzerIndexViewModel>
+@model IEnumerable<ZeitmanagementTool.ViewModels.Benutzerverwaltung.BenutzerIndexViewModel>
+@using ZeitmanagementTool.Constants
 
 @{
     ViewData["Title"] = "Benutzerverwaltung";
 }
 
-<h1>Benutzerverwaltung</h1>
+<div class="page-header">
+    <h1>Benutzerverwaltung</h1>
+    <div class="page-header-actions">
+        <a asp-action="Create" class="btn btn-primary">Neuen Benutzer anlegen</a>
+    </div>
+</div>
 
-<p>
-    <a asp-action="Create" class="btn btn-primary">Neuen Benutzer anlegen</a>
-</p>
-
-<table class="table table-striped">
-    <thead>
-        <tr>
-            <th>Name</th>
-            <th>E-Mail</th>
-            <th>Rolle</th>
-            <th>Aktiv</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-@foreach (var item in Model)
+@if (TempData["BenutzerMessage"] is string benutzerMessage)
 {
-        <tr>
-            <td>@item.Vorname @item.Nachname</td>
-            <td>@item.Email</td>
-            <td>@item.Rolle</td>
-            <td>@(item.Aktiv ? "Ja" : "Nein")</td>
-            <td>
-                <a asp-action="Details" asp-route-id="@item.Id">Details</a> |
-                <a asp-action="Edit" asp-route-id="@item.Id">Bearbeiten</a>
-            </td>
-        </tr>
+    <div class="alert alert-success">@benutzerMessage</div>
 }
-    </tbody>
-</table>
+
+<div class="table-responsive">
+    <table class="table ztm-table mb-0">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>E-Mail</th>
+                <th>Rolle</th>
+                <th>Aktiv</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (!Model.Any())
+            {
+                <tr>
+                    <td colspan="5" class="text-muted fst-italic py-4 text-center">Keine Benutzer vorhanden.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td class="fw-medium">@item.Vorname @item.Nachname</td>
+                        <td>@item.Email</td>
+                        <td>@RoleNames.DisplayName(item.Rolle)</td>
+                        <td>
+                            @if (item.Aktiv)
+                            {
+                                <span class="badge bg-success">Aktiv</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Inaktiv</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1 flex-nowrap">
+                                <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Details</a>
+                                <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Bearbeiten</a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>

@@ -785,6 +785,14 @@ namespace ZeitmanagementTool.Controllers
         public async Task<IActionResult> Restore(int id)
         {
             await _aufgabenArchivService.RestoreTaskAsync(id);
+            var titel = await _context.Aufgaben
+                .Where(a => a.AufgabeId == id)
+                .Select(a => a.Titel)
+                .FirstOrDefaultAsync();
+            if (!string.IsNullOrEmpty(titel))
+            {
+                TempData["AufgabeMessage"] = $"Aufgabe '{titel}' wurde wiederhergestellt.";
+            }
             return RedirectToAction(nameof(Archiv));
         }
 

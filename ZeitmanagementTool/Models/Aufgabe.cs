@@ -68,18 +68,19 @@ namespace ZeitmanagementTool.Models
         public int AufgabeId { get; set; }
 
         [Required(ErrorMessage = "Titel ist erforderlich.")]
-        [StringLength(100)]
+        [StringLength(100, ErrorMessage = "Der Titel darf maximal 100 Zeichen lang sein.")]
         public string Titel { get; set; } = string.Empty;
 
-        [StringLength(500)]
+        [Required(ErrorMessage = "Beschreibung ist erforderlich.")]
+        [StringLength(500, ErrorMessage = "Die Beschreibung darf maximal 500 Zeichen lang sein.")]
         public string Beschreibung { get; set; } = string.Empty;
 
-        [Required]
+        [Required(ErrorMessage = "Priorität ist erforderlich.")]
         [StringLength(20)]
         [Display(Name = "Priorität")]
         public string Prioritaet { get; set; } = "Mittel";
 
-        [Required]
+        [Required(ErrorMessage = "Status ist erforderlich.")]
         [StringLength(30)]
         public string Status { get; set; } = StatusOffen;
 
@@ -104,6 +105,7 @@ namespace ZeitmanagementTool.Models
         public ICollection<ApplicationUser> ZugewieseneBenutzer { get; set; } = new List<ApplicationUser>();
 
         [Required(ErrorMessage = "Bitte einen Kunden auswählen.")]
+        [Display(Name = "Kunde")]
         public int? KundeId { get; set; }
         public Kunde? Kunde { get; set; }
 

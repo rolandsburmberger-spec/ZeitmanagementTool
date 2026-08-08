@@ -13,6 +13,7 @@ namespace ZeitmanagementTool.ViewModels.Account
         [DataType(DataType.Password)]
         public string Passwort { get; set; } = string.Empty;
 
+        [Display(Name = "Angemeldet bleiben")]
         public bool RememberMe { get; set; }
     }
 }

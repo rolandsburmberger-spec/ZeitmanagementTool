@@ -34,19 +34,19 @@
     }
 
     <div class="tb-tabs mb-4">
-        <a asp-action="Index" asp-route-tab="open" class="btn @(Model.ActiveTab == "open" ? "btn-light" : "btn-outline-light")">Offene Tage</a>
-        <a asp-action="Index" asp-route-tab="overview" class="btn @(Model.ActiveTab == "overview" ? "btn-light" : "btn-outline-light")">Berichtsliste</a>
-        <a asp-action="Index" asp-route-tab="week" class="btn @(Model.ActiveTab == "week" ? "btn-light" : "btn-outline-light")">Wochensummierung</a>
-        <a asp-action="Index" asp-route-tab="month" class="btn @(Model.ActiveTab == "month" ? "btn-light" : "btn-outline-light")">Monatssummierung</a>
+        <a asp-action="Index" asp-route-tab="open" class="btn @(Model.ActiveTab == "open" ? "btn-primary" : "btn-outline-secondary")">Offene Tage</a>
+        <a asp-action="Index" asp-route-tab="overview" class="btn @(Model.ActiveTab == "overview" ? "btn-primary" : "btn-outline-secondary")">Berichtsliste</a>
+        <a asp-action="Index" asp-route-tab="week" class="btn @(Model.ActiveTab == "week" ? "btn-primary" : "btn-outline-secondary")">Wochensummierung</a>
+        <a asp-action="Index" asp-route-tab="month" class="btn @(Model.ActiveTab == "month" ? "btn-primary" : "btn-outline-secondary")">Monatssummierung</a>
     </div>
 
     <div class="row g-4 align-items-start">
         <div class="col-xl-4 col-lg-5">
             <aside class="tb-card d-grid gap-3">
                 <div class="d-flex justify-content-between align-items-center">
-                    <a asp-action="Index" asp-route-tab="@Model.ActiveTab" asp-route-year="@prevMonth.Year" asp-route-month="@prevMonth.Month" class="btn btn-sm btn-outline-light">&lsaquo;</a>
+                    <a asp-action="Index" asp-route-tab="@Model.ActiveTab" asp-route-year="@prevMonth.Year" asp-route-month="@prevMonth.Month" class="btn btn-sm btn-outline-secondary">&lsaquo;</a>
                     <h2 class="h6 m-0">@Model.CalendarMonthLabel</h2>
-                    <a asp-action="Index" asp-route-tab="@Model.ActiveTab" asp-route-year="@nextMonth.Year" asp-route-month="@nextMonth.Month" class="btn btn-sm btn-outline-light">&rsaquo;</a>
+                    <a asp-action="Index" asp-route-tab="@Model.ActiveTab" asp-route-year="@nextMonth.Year" asp-route-month="@nextMonth.Month" class="btn btn-sm btn-outline-secondary">&rsaquo;</a>
                 </div>
 
                 <div class="tb-calendar-grid">
@@ -96,9 +96,9 @@
                 </div>
 
                 <div class="tb-muted small">
-                    <span class="text-danger">?</span> offen / fehlt,
-                    <span class="text-warning">?</span> unvollständig,
-                    <span class="text-success">?</span> vorhanden
+                    <span class="text-danger">&#9679;</span> offen / fehlt,
+                    <span class="text-warning">&#9679;</span> unvollständig,
+                    <span class="text-success">&#9679;</span> vorhanden
                 </div>
 
                 @if (TempData["ArbeitsprofilMessage"] is string profileSaved)
@@ -145,7 +145,7 @@
                             <label class="tb-day-toggle"><input type="checkbox" name="ArbeitetSonntag" value="true" @(Model.Arbeitsprofil.ArbeitetSonntag ? "checked" : null) />So</label>
                         </div>
 
-                        <button type="submit" class="btn btn-sm btn-outline-light">Arbeitsprofil speichern</button>
+                        <button type="submit" class="btn btn-sm btn-primary">Arbeitsprofil speichern</button>
                     </form>
                 </section>
             </aside>
@@ -222,7 +222,7 @@
                                     <form asp-action="OpenByDate" method="post" class="m-0">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="datum" value="@item.Date.ToString("yyyy-MM-dd")" />
-                                        <button type="submit" class="btn btn-sm btn-outline-light">Öffnen</button>
+                                        <button type="submit" class="btn btn-sm btn-outline-primary">Öffnen</button>
                                     </form>
                                 </div>
                             }
@@ -248,7 +248,7 @@
                             @if (!string.IsNullOrEmpty(Model.SelectedMitarbeiterId))
                             {
                                 <div class="col-6 col-md-3 d-grid">
-                                    <a asp-action="Index" asp-route-tab="overview" class="btn btn-outline-light">Zurücksetzen</a>
+                                    <a asp-action="Index" asp-route-tab="overview" class="btn btn-outline-secondary">Zurücksetzen</a>
                                 </div>
                             }
                         </form>
@@ -292,7 +292,7 @@
                                             {
                                                 <td>@item.Name</td>
                                             }
-                                            <td><a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-light">Öffnen</a></td>
+                                            <td><a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Öffnen</a></td>
                                         </tr>
                                     }
                                 }

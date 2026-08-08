@@ -41,8 +41,8 @@ public class ZeiterfassungAbschlussService
         await _context.SaveChangesAsync();
     }
 
-    // Stop-Logik analog zu ZeiterfassungenController.Stop: Pause schließen, Nettozeit prüfen,
-    // Kurzzeit-Einträge unter 60s verwerfen, sonst Endzeit setzen und in den Tagesbericht synchronisieren.
+    // Stop-Logik analog zu ZeiterfassungenController.Stop: Pause schließen,
+    // Endzeit setzen und in den Tagesbericht synchronisieren.
     private async Task StopAsync(Zeiterfassung entry)
     {
         var now = DateTime.Now;
@@ -54,13 +54,7 @@ public class ZeiterfassungAbschlussService
             entry.PauseGesamtMinuten = entry.PauseGesamtSekunden / 60;
         }
 
-        var nettoSek = Math.Max(0, (int)(now - entry.Startzeit).TotalSeconds - entry.PauseGesamtSekunden);
-        if (nettoSek < 60)
-        {
-            _context.Zeiterfassungen.Remove(entry);
-            return;
-        }
-
+        // Auch Kurz-Erfassungen unter 60s behalten – der Tagesbericht rundet auf 1 Minute auf.
         entry.Endzeit = now;
         entry.IstAktiv = false;
         entry.IstPausiert = false;
@@ -109,7 +103,8 @@ public class ZeiterfassungAbschlussService
         var existing = await _context.TagesberichtEintraege
             .FirstOrDefaultAsync(e => e.TagesberichtId == tracking.TagesberichtId && e.Titel.StartsWith(markerPrefix));
 
-        var duration = Math.Max(0, (int)Math.Round((tracking.Endzeit.Value - tracking.Startzeit).TotalMinutes) - tracking.PauseGesamtMinuten);
+        // Mindestens 1 Minute buchen, damit auch Kurz-Erfassungen im Tagesbericht sichtbar sind.
+        var duration = Math.Max(1, (int)Math.Round((tracking.Endzeit.Value - tracking.Startzeit).TotalMinutes) - tracking.PauseGesamtMinuten);
 
         if (existing == null)
         {

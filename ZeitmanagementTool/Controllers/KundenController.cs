@@ -83,6 +83,10 @@ namespace ZeitmanagementTool.Controllers
             {
                 ModelState.AddModelError(nameof(kunde.Name), "Bitte geben Sie einen Kundennamen ein.");
             }
+            else if (await IstNameVergebenAsync(kunde.Name))
+            {
+                ModelState.AddModelError(nameof(kunde.Name), "Ein Kunde mit diesem Namen existiert bereits.");
+            }
 
             if (!ModelState.IsValid)
             {
@@ -90,8 +94,29 @@ namespace ZeitmanagementTool.Controllers
             }
 
             _context.Kunden.Add(kunde);
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                // Speicherfehler dürfen nie stumm enden – Eingabe bleibt erhalten, Meldung wird angezeigt.
+                ModelState.AddModelError(nameof(kunde.Name), "Der Kunde konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.");
+                return View(kunde);
+            }
+
+            TempData["KundeMessage"] = $"Kunde '{kunde.Name}' wurde angelegt.";
             return RedirectToAction(nameof(Index));
+        }
+
+        // Case-insensitive Duplikatsprüfung über die aktiven Kunden (getrimmter Name).
+        private async Task<bool> IstNameVergebenAsync(string name, int? ausgenommeneId = null)
+        {
+            var normalized = name.ToLower();
+            return await _context.Kunden.AnyAsync(k =>
+                !k.IsArchived
+                && (ausgenommeneId == null || k.Id != ausgenommeneId)
+                && (k.Name ?? string.Empty).ToLower() == normalized);
         }
 
         // JSON-Endpoint für die Schnellanlage eines Kunden aus dem Aufgabenformular heraus.
@@ -110,8 +135,9 @@ namespace ZeitmanagementTool.Controllers
                 return BadRequest(new { error = "Der Name darf maximal 100 Zeichen lang sein." });
             }
 
+            var normalizedName = trimmedName.ToLower();
             var existing = await _context.Kunden
-                .FirstOrDefaultAsync(k => k.Name == trimmedName && !k.IsArchived);
+                .FirstOrDefaultAsync(k => (k.Name ?? string.Empty).ToLower() == normalizedName && !k.IsArchived);
             if (existing != null)
             {
                 return Ok(new { id = existing.Id, name = existing.Name, existed = true });
@@ -169,6 +195,10 @@ namespace ZeitmanagementTool.Controllers
             {
                 ModelState.AddModelError(nameof(kunde.Name), "Bitte geben Sie einen Kundennamen ein.");
             }
+            else if (await IstNameVergebenAsync(kunde.Name, ausgenommeneId: id))
+            {
+                ModelState.AddModelError(nameof(kunde.Name), "Ein Kunde mit diesem Namen existiert bereits.");
+            }
 
             if (!ModelState.IsValid)
             {
@@ -182,7 +212,17 @@ namespace ZeitmanagementTool.Controllers
             }
 
             existing.Name = kunde.Name;
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                ModelState.AddModelError(nameof(kunde.Name), "Der Kunde konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.");
+                return View(kunde);
+            }
+
+            TempData["KundeMessage"] = $"Kunde '{kunde.Name}' wurde gespeichert.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -270,6 +310,7 @@ namespace ZeitmanagementTool.Controllers
                 kunde.IsArchived = false;
                 kunde.ArchivedAt = null;
                 await _context.SaveChangesAsync();
+                TempData["KundeMessage"] = $"Kunde '{kunde.Name}' wurde wiederhergestellt.";
             }
 
             return RedirectToAction(nameof(Archiv));
