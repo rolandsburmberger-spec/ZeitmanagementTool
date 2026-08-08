@@ -1,0 +1,119 @@
+﻿@model ZeitmanagementTool.ViewModels.Benutzerverwaltung.BenutzerEditViewModel
+@using ZeitmanagementTool.Constants
+
+@{
+    ViewData["Title"] = "Benutzer bearbeiten";
+    var istAdminRolle = string.Equals(Model.Rolle, RoleNames.Admin, StringComparison.OrdinalIgnoreCase);
+}
+
+<h1>Benutzer bearbeiten</h1>
+
+<hr />
+<div class="row">
+    <div class="col-md-6">
+        <form asp-action="Edit">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <input type="hidden" asp-for="Id" />
+            <div class="form-group mb-2">
+                <label asp-for="Vorname" class="control-label"></label>
+                <input asp-for="Vorname" class="form-control" />
+                <span asp-validation-for="Vorname" class="text-danger"></span>
+            </div>
+            <div class="form-group mb-2">
+                <label asp-for="Nachname" class="control-label"></label>
+                <input asp-for="Nachname" class="form-control" />
+                <span asp-validation-for="Nachname" class="text-danger"></span>
+            </div>
+            <div class="form-group mb-2">
+                <label asp-for="Email" class="control-label"></label>
+                <input asp-for="Email" class="form-control" />
+                <span asp-validation-for="Email" class="text-danger"></span>
+            </div>
+            <div class="form-group mb-2">
+                <label asp-for="Rolle" class="control-label"></label>
+                <select asp-for="Rolle" class="form-select" asp-items="ViewBag.RoleOptions"></select>
+                <span asp-validation-for="Rolle" class="text-danger"></span>
+            </div>
+            <div class="form-group form-check mb-2">
+                <input class="form-check-input" asp-for="Aktiv" id="aktivCheckbox" />
+                <label class="form-check-label" asp-for="Aktiv"></label>
+            </div>
+            @if (istAdminRolle)
+            {
+                <div class="text-muted small mb-2">Admin-Benutzer können nicht deaktiviert werden.</div>
+            }
+
+            <input type="hidden" name="passwortAendern" value="false" />
+            <div class="form-group mb-2">
+                <button type="button" id="passwortAendernToggle" class="btn btn-outline-secondary btn-sm">Passwort ändern</button>
+            </div>
+
+            <div id="passwortAendernBereich" class="d-none">
+                <div class="form-group mb-2">
+                    <label asp-for="NeuesPasswort" class="control-label"></label>
+                    <input asp-for="NeuesPasswort" class="form-control" autocomplete="new-password" />
+                    <span asp-validation-for="NeuesPasswort" class="text-danger"></span>
+                </div>
+                <div class="form-group mb-3">
+                    <label asp-for="NeuesPasswortBestaetigung" class="control-label"></label>
+                    <input asp-for="NeuesPasswortBestaetigung" class="form-control" autocomplete="new-password" />
+                    <span asp-validation-for="NeuesPasswortBestaetigung" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="form-group">
+                <input type="submit" value="Speichern" class="btn btn-primary" />
+                <a asp-action="Index" class="btn btn-secondary">Abbrechen</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+
+    <script>
+        (function () {
+            const toggle = document.getElementById("passwortAendernToggle");
+            const panel = document.getElementById("passwortAendernBereich");
+            const hiddenFlag = document.querySelector("input[name='passwortAendern'][type='hidden']");
+            const rolleSelect = document.querySelector("select[name='Rolle']");
+            const aktivCheckbox = document.getElementById("aktivCheckbox");
+            const form = document.querySelector("form[asp-action='Edit']") || document.querySelector("form");
+            if (!toggle || !panel) return;
+
+            let show = false;
+            const update = () => {
+                panel.classList.toggle("d-none", !show);
+                panel.querySelectorAll("input").forEach(i => i.disabled = !show);
+                if (hiddenFlag) {
+                    hiddenFlag.value = show ? "true" : "false";
+                }
+                toggle.textContent = show ? "Passwortänderung abbrechen" : "Passwort ändern";
+            };
+
+            toggle.addEventListener("click", function () {
+                show = !show;
+                update();
+            });
+
+            const enforceAdminActive = () => {
+                if (!rolleSelect || !aktivCheckbox) return;
+                if (rolleSelect.value === "@RoleNames.Admin") {
+                    aktivCheckbox.checked = true;
+                }
+            };
+
+            if (rolleSelect && aktivCheckbox) {
+                rolleSelect.addEventListener("change", enforceAdminActive);
+                aktivCheckbox.addEventListener("change", enforceAdminActive);
+                enforceAdminActive();
+            }
+
+            if (form) {
+                form.addEventListener("submit", enforceAdminActive);
+            }
+
+            update();
+        })();
+    </script>
+}

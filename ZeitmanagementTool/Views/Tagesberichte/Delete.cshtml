@@ -1,0 +1,26 @@
+﻿@model ZeitmanagementTool.Models.Tagesbericht
+
+@{
+    ViewData["Title"] = "Tagesbericht löschen";
+}
+
+<h1>Tagesbericht löschen</h1>
+
+<p>Bist du sicher, dass du diesen Tagesbericht löschen möchtest?</p>
+
+<dl class="row">
+    <dt class="col-sm-3">Datum</dt>
+    <dd class="col-sm-9">@Model.Datum.ToString("dd.MM.yyyy")</dd>
+
+    <dt class="col-sm-3">Titel</dt>
+    <dd class="col-sm-9">@Model.Titel</dd>
+
+    <dt class="col-sm-3">Mitarbeiter</dt>
+    <dd class="col-sm-9">@Model.User?.VollstaendigerName</dd>
+</dl>
+
+<form asp-action="Delete" method="post">
+    <input type="hidden" asp-for="Id" />
+    <button type="submit" class="btn btn-danger">Löschen</button>
+    <a asp-action="Index" class="btn btn-secondary">Abbrechen</a>
+</form>

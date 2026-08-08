@@ -1,0 +1,71 @@
+﻿@model ZeitmanagementTool.Models.Tagesbericht
+
+@{
+    ViewData["Title"] = "Tagesbericht erstellen";
+}
+
+<h1>Tagesbericht erstellen</h1>
+
+<form asp-action="Create" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label asp-for="Datum" class="form-label"></label>
+            <input asp-for="Datum" type="date" class="form-control" />
+            <span asp-validation-for="Datum" class="text-danger"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Startzeit" class="form-label">Startzeit</label>
+            <input asp-for="Startzeit" type="time" class="form-control" />
+            <span asp-validation-for="Startzeit" class="text-danger"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Endzeit" class="form-label">Endzeit</label>
+            <input asp-for="Endzeit" type="time" class="form-control" />
+            <span asp-validation-for="Endzeit" class="text-danger"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="PauseMinuten" class="form-label">Pause (Minuten)</label>
+            <input asp-for="PauseMinuten" class="form-control" />
+            <span asp-validation-for="PauseMinuten" class="text-danger"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="SollArbeitszeitStunden" class="form-label">Sollzeit (Stunden)</label>
+            <input asp-for="SollArbeitszeitStunden" type="number" step="0.25" class="form-control" />
+            <small class="text-muted">Beispiel: 8.0 Stunden</small>
+            <span asp-validation-for="SollArbeitszeitStunden" class="text-danger"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Tagesstatus" class="form-label">Tagesstatus</label>
+            <select asp-for="Tagesstatus" class="form-select">
+                @foreach (var status in ZeitmanagementTool.Models.Tagesbericht.GueltigeTagesstatuswerte)
+                {
+                    <option value="@status">@status</option>
+                }
+            </select>
+            <span asp-validation-for="Tagesstatus" class="text-danger"></span>
+        </div>
+
+        <div class="col-12">
+            <label asp-for="Titel" class="form-label">Titel (optional)</label>
+            <input asp-for="Titel" class="form-control" />
+            <span asp-validation-for="Titel" class="text-danger"></span>
+        </div>
+        <div class="col-12">
+            <label asp-for="Inhalt" class="form-label">Notiz (optional)</label>
+            <textarea asp-for="Inhalt" class="form-control" rows="4"></textarea>
+            <span asp-validation-for="Inhalt" class="text-danger"></span>
+        </div>
+    </div>
+
+    <div class="mt-3">
+        <button type="submit" class="btn btn-success">Speichern</button>
+        <a asp-action="Index" class="btn btn-secondary">Zurück</a>
+    </div>
+</form>
+
+@section Scripts {
+    @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+}

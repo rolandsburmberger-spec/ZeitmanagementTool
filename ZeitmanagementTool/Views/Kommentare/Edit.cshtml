@@ -1,0 +1,26 @@
+﻿@model ZeitmanagementTool.ViewModels.Aufgaben.KommentarEditViewModel
+
+@{
+    ViewData["Title"] = "Kommentar bearbeiten";
+}
+
+<h1>Kommentar bearbeiten</h1>
+
+<form asp-action="Edit" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="KommentarId" />
+    <input type="hidden" asp-for="AufgabeId" />
+
+    <div class="mb-3">
+        <label asp-for="Inhalt" class="form-label">Kommentar</label>
+        <textarea asp-for="Inhalt" class="form-control" rows="5"></textarea>
+        <span asp-validation-for="Inhalt" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Speichern</button>
+    <a asp-controller="Aufgaben" asp-action="Details" asp-route-id="@Model.AufgabeId" class="btn btn-secondary">Zurück</a>
+</form>
+
+@section Scripts {
+    @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+}

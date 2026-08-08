@@ -1,0 +1,31 @@
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: zeitmanagementdb
+      MYSQL_USER: zeitmanagement
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD in .env setzen (siehe .env.example)}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD in .env setzen (siehe .env.example)}
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__DefaultConnection: "server=db;port=3306;database=zeitmanagementdb;user=zeitmanagement;password=${DB_PASSWORD}"
+      IdentitySeed__AdminPassword: ${ADMIN_PASSWORD:-Admin123!}
+      SeedPresentationData: ${SEED_PRESENTATION_DATA:-true}
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+volumes:
+  dbdata:

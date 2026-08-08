@@ -1,0 +1,53 @@
+@model ZeitmanagementTool.ViewModels.Benachrichtigungen.BenachrichtigungenDropdownViewModel
+
+<div class="nav-item dropdown" id="notification-wrapper">
+    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+        <span aria-hidden="true">&#128276;</span>
+        @if (Model.UngelesenAnzahl > 0)
+        {
+            <span class="badge bg-danger">@Model.UngelesenAnzahl</span>
+        }
+    </a>
+    <div class="dropdown-menu dropdown-menu-end p-2 notif-dropdown-menu">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong>Benachrichtigungen</strong>
+            @if (Model.Eintraege.Count > 0)
+            {
+                <form asp-controller="Benachrichtigungen" asp-action="MarkAllAsRead" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-link btn-sm p-0">Alle gelesen</button>
+                </form>
+            }
+        </div>
+
+        @if (Model.Eintraege.Count == 0)
+        {
+            <div class="text-muted small">Keine Benachrichtigungen vorhanden.</div>
+        }
+        else
+        {
+            @foreach (var item in Model.Eintraege)
+            {
+                <div class="border rounded p-2 mb-2 @(item.Gelesen ? "bg-white" : "bg-light")">
+                    <div class="fw-semibold">@item.Titel</div>
+                    <div class="small">@item.Nachricht</div>
+                    <div class="small text-muted">@item.ErstelltAm.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</div>
+                    <div class="mt-1 d-flex gap-2">
+                        @if (!string.IsNullOrWhiteSpace(item.LinkUrl))
+                        {
+                            <a asp-controller="Benachrichtigungen" asp-action="Open" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Öffnen</a>
+                        }
+                        @if (!item.Gelesen)
+                        {
+                            <form asp-controller="Benachrichtigungen" asp-action="MarkAsRead" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">Als gelesen</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>

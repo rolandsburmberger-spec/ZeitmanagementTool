@@ -1,0 +1,36 @@
+﻿@model ZeitmanagementTool.Models.Zeiterfassung
+
+@{
+    ViewData["Title"] = "Zeiterfassung Details";
+}
+
+<h1>Zeiterfassung Details</h1>
+
+<dl class="row">
+    <dt class="col-sm-3">Aufgabe</dt>
+    <dd class="col-sm-9">@(Model.Aufgabe?.Titel ?? "-")</dd>
+
+    <dt class="col-sm-3">Benutzer</dt>
+    <dd class="col-sm-9">@(Model.Benutzer?.VollstaendigerName ?? Model.Benutzer?.Email ?? "-")</dd>
+
+    <dt class="col-sm-3">Startzeit</dt>
+    <dd class="col-sm-9">@Model.Startzeit.ToString("dd.MM.yyyy HH:mm")</dd>
+
+    <dt class="col-sm-3">Endzeit</dt>
+    <dd class="col-sm-9">@(Model.Endzeit?.ToString("dd.MM.yyyy HH:mm") ?? "läuft")</dd>
+
+    <dt class="col-sm-3">Pause</dt>
+    <dd class="col-sm-9">@Model.PauseGesamtMinuten min</dd>
+
+    <dt class="col-sm-3">Nettozeit</dt>
+    <dd class="col-sm-9">@(Model.NettoMinuten / 60):@(Model.NettoMinuten % 60).ToString("00") h</dd>
+
+    <dt class="col-sm-3">Tagesbericht</dt>
+    <dd class="col-sm-9">@Model.TagesberichtId</dd>
+</dl>
+
+<div class="d-flex gap-2">
+    <a asp-action="Edit" asp-route-id="@Model.ZeiterfassungId" class="btn btn-primary">Bearbeiten</a>
+    <a asp-action="Delete" asp-route-id="@Model.ZeiterfassungId" class="btn btn-danger">Löschen</a>
+    <a asp-controller="Aufgaben" asp-action="Details" asp-route-id="@Model.AufgabeId" class="btn btn-secondary">Zur Aufgabe</a>
+</div>

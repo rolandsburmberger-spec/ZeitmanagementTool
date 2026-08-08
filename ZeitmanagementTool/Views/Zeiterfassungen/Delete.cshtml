@@ -1,0 +1,27 @@
+﻿@model ZeitmanagementTool.Models.Zeiterfassung
+
+@{
+    ViewData["Title"] = "Zeiterfassung löschen";
+}
+
+<h1>Zeiterfassung löschen</h1>
+
+<div class="alert alert-warning">Möchtest du diese Zeiterfassung wirklich löschen?</div>
+
+<dl class="row">
+    <dt class="col-sm-3">Aufgabe</dt>
+    <dd class="col-sm-9">@(Model.Aufgabe?.Titel ?? "-")</dd>
+
+    <dt class="col-sm-3">Start</dt>
+    <dd class="col-sm-9">@Model.Startzeit.ToString("dd.MM.yyyy HH:mm")</dd>
+
+    <dt class="col-sm-3">Ende</dt>
+    <dd class="col-sm-9">@(Model.Endzeit?.ToString("dd.MM.yyyy HH:mm") ?? "läuft")</dd>
+</dl>
+
+<form asp-action="Delete" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="id" value="@Model.ZeiterfassungId" />
+    <button type="submit" class="btn btn-danger">Löschen</button>
+    <a asp-controller="Aufgaben" asp-action="Details" asp-route-id="@Model.AufgabeId" class="btn btn-secondary">Zurück</a>
+</form>

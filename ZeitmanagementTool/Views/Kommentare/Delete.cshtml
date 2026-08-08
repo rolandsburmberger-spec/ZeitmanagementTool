@@ -1,0 +1,27 @@
+﻿@model ZeitmanagementTool.Models.Kommentar
+
+@{
+    ViewData["Title"] = "Kommentar löschen";
+}
+
+<h1>Kommentar löschen</h1>
+
+<div class="alert alert-warning">
+    Möchtest du diesen Kommentar wirklich löschen?
+</div>
+
+<div class="mb-3">
+    <div><strong>Autor:</strong> @(Model.Benutzer?.VollstaendigerName ?? Model.Benutzer?.Email ?? "Unbekannt")</div>
+    <div><strong>Erstellt am:</strong> @Model.Erstellungsdatum.ToString("dd.MM.yyyy HH:mm")</div>
+</div>
+
+<div class="border rounded p-3 mb-3">
+    @Model.Inhalt
+</div>
+
+<form asp-action="Delete" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="id" value="@Model.KommentarId" />
+    <button type="submit" class="btn btn-danger">Löschen</button>
+    <a asp-controller="Aufgaben" asp-action="Details" asp-route-id="@Model.AufgabeId" class="btn btn-secondary">Zurück</a>
+</form>

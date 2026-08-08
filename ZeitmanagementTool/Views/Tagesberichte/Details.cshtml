@@ -1,0 +1,407 @@
+@model ZeitmanagementTool.ViewModels.Tagesberichte.TagesberichtMaskeViewModel
+
+@{
+    ViewData["Title"] = "Tagesbericht";
+    var globalError = (ViewData["GlobalError"] as string) ?? (TempData["GlobalError"] as string);
+    var endzeitError = ViewData["EndzeitError"] as string;
+    var pauseError = ViewData["PauseError"] as string;
+    var isSpecialStatus = !string.IsNullOrWhiteSpace(Model.Tagesstatus)
+        && !string.Equals(Model.Tagesstatus, ZeitmanagementTool.Models.Tagesbericht.StatusArbeitstag, StringComparison.OrdinalIgnoreCase);
+}
+
+
+<div class="report-shell">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h1 class="h3 m-0">Tagesbericht</h1>
+            <div class="text-secondary">@Model.Datum.ToString("dddd, dd.MM.yyyy")</div>
+            <div class="mt-1">
+                <span class="badge @(Model.IsSaved ? "bg-success" : "bg-warning text-dark")">
+                    @(Model.IsSaved ? "Gespeichert" : "Entwurf (nicht gespeichert)")
+                </span>
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <form asp-action="SaveReport" method="post" class="m-0">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.TagesberichtId" />
+                <input type="hidden" name="taskSort" value="@Model.TaskSortOrder" />
+                <button type="submit" class="btn btn-success">Speichern</button>
+            </form>
+            <a asp-action="Delete" asp-route-id="@Model.TagesberichtId" class="btn btn-outline-danger">Löschen</a>
+            <a asp-action="Index" class="btn btn-secondary">Zurück</a>
+        </div>
+    </div>
+
+    @if (TempData["ReportSavedMessage"] is string savedMessage)
+    {
+        <div class="alert alert-success mb-3" role="alert">@savedMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(globalError))
+    {
+        <div class="alert alert-danger mb-3" role="alert">@globalError</div>
+    }
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-3">
+            <section class="report-card h-100">
+                <h2 class="h6">Kalender</h2>
+                <form asp-action="OpenByDate" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="date" name="datum" class="form-control" value="@Model.Datum.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
+                </form>
+            </section>
+        </div>
+        <div class="col-lg-9">
+            <section class="report-card h-100">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h2 class="h5 m-0">Einträge des Tages</h2>
+                    @if (!isSpecialStatus)
+                    {
+                        <a href="#eintrag-form" class="btn btn-primary">Aufgabe hinzufügen</a>
+                    }
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    @foreach (var status in ZeitmanagementTool.Models.Tagesbericht.GueltigeTagesstatuswerte)
+                    {
+                        <form asp-action="SetDayStatus" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.TagesberichtId" />
+                            <input type="hidden" name="status" value="@status" />
+                            <button type="submit" class="btn @(Model.Tagesstatus == status ? "btn-light" : "btn-outline-light") btn-sm">@status</button>
+                        </form>
+                    }
+                </div>
+                <div class="text-secondary">Mitarbeiter: @Model.MitarbeiterName</div>
+            </section>
+        </div>
+    </div>
+
+    <section class="report-card">
+        <div class="info-strip mb-3">
+            <div class="info-item"><strong>Zeit:</strong><br />@Model.ZeitText</div>
+            <div class="info-item"><strong>Pause:</strong><br />@Model.PauseText</div>
+            <div class="info-item"><strong>Gebuchte Zeit:</strong><br />@Model.GebuchteZeitText h</div>
+            <div class="info-item"><strong>Fehlende Buchungen:</strong><br />@Model.FehlendeBuchungenText h</div>
+            <div class="info-item"><strong>Arbeitszeit laut Start/Ende:</strong><br />@Model.ArbeitszeitAusZeitdatenText h</div>
+            <div class="info-item"><strong>Status:</strong><br />@Model.Tagesstatus</div>
+        </div>
+
+        <form asp-action="UpdateTimeData" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.TagesberichtId" />
+            <input type="hidden" name="taskSort" value="@Model.TaskSortOrder" />
+
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label">Startzeit</label>
+                    <input name="startzeit" type="time" class="form-control" value="@(Model.Startzeit?.ToString(@"hh\:mm") ?? string.Empty)" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Endzeit</label>
+                    <input name="endzeit" type="time" class="form-control" value="@(Model.Endzeit?.ToString(@"hh\:mm") ?? string.Empty)" />
+                    @if (!string.IsNullOrWhiteSpace(endzeitError))
+                    {
+                        <span class="text-danger">@endzeitError</span>
+                    }
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Pause (Minuten)</label>
+                    <input name="pauseMinuten" type="number" min="0" class="form-control" value="@Model.PauseMinuten" />
+                    @if (!string.IsNullOrWhiteSpace(pauseError))
+                    {
+                        <span class="text-danger">@pauseError</span>
+                    }
+                </div>
+                <div class="col-md-3 d-grid">
+                    <button type="submit" class="btn btn-outline-light">Zeitdaten speichern</button>
+                </div>
+            </div>
+        </form>
+    </section>
+
+    @if (!isSpecialStatus)
+    {
+    <section class="report-card" id="eintrag-form">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h3 class="h5 m-0">Aufgabe hinzufügen</h3>
+        </div>
+
+        <form asp-action="AddEntry" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="NeuerEintrag.TagesberichtId" />
+            <input type="hidden" name="taskSort" value="@Model.TaskSortOrder" />
+
+            <div class="row g-2">
+                <div class="col-md-6">
+                    <label asp-for="NeuerEintrag.KundeId" class="form-label">Kunde</label>
+                    <select asp-for="NeuerEintrag.KundeId" class="form-select js-kunde-select" data-task-select="addEntryAufgabe">
+                        <option value="">-- Kunde auswählen --</option>
+                        @foreach (var group in Model.CustomerTaskGroups)
+                        {
+                            <option value="@group.CustomerId">@group.CustomerName</option>
+                        }
+                    </select>
+                    <span asp-validation-for="NeuerEintrag.KundeId" class="text-danger"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="NeuerEintrag.AufgabeId" class="form-label">Aufgabe</label>
+                    <select asp-for="NeuerEintrag.AufgabeId" class="form-select js-aufgabe-select" id="addEntryAufgabe">
+                        <option value="">-- Aufgabe auswählen (optional) --</option>
+                        @foreach (var group in Model.CustomerTaskGroups)
+                        {
+                            <optgroup label="@group.CustomerName" data-customer-id="@group.CustomerId">
+                                @foreach (var task in group.Tasks)
+                                {
+                                    <option value="@task.TaskId" data-customer-id="@group.CustomerId">@task.TaskTitle (@task.CreatedAt.ToString("dd.MM.yyyy"))</option>
+                                }
+                            </optgroup>
+                        }
+                    </select>
+                    <span asp-validation-for="NeuerEintrag.AufgabeId" class="text-danger"></span>
+                </div>
+
+                <div class="col-12">
+                    <div class="text-secondary small mb-1">Datum: @Model.Datum.ToString("dd.MM.yyyy")</div>
+                    <label asp-for="NeuerEintrag.Beschreibung" class="form-label">Beschreibung</label>
+                    <textarea asp-for="NeuerEintrag.Beschreibung" class="form-control entry-description" rows="4" placeholder="Beschreibung des Eintrags"></textarea>
+                    <span asp-validation-for="NeuerEintrag.Beschreibung" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-3">
+                    <label asp-for="NeuerEintrag.VonZeit" class="form-label">Von</label>
+                    <input asp-for="NeuerEintrag.VonZeit" type="time" class="form-control" />
+                    <span asp-validation-for="NeuerEintrag.VonZeit" class="text-danger"></span>
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="NeuerEintrag.BisZeit" class="form-label">Bis</label>
+                    <input asp-for="NeuerEintrag.BisZeit" type="time" class="form-control" />
+                    <span asp-validation-for="NeuerEintrag.BisZeit" class="text-danger"></span>
+                </div>
+                <div class="col-md-6 d-flex align-items-end">
+                    <button type="submit" class="btn btn-success w-100">Eintrag speichern</button>
+                </div>
+            </div>
+        </form>
+    </section>
+    }
+
+    <section class="report-card">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="d-flex align-items-center gap-2">
+                <h3 class="h5 m-0">Tages-Einträge</h3>
+                <span class="text-secondary">@Model.Eintraege.Count Einträge</span>
+            </div>
+            <div>
+                <a asp-action="Details" asp-route-id="@Model.TagesberichtId" asp-route-taskSort="desc" class="btn btn-sm @(Model.TaskSortOrder == "desc" ? "btn-light" : "btn-outline-light")">Neueste zuerst</a>
+                <a asp-action="Details" asp-route-id="@Model.TagesberichtId" asp-route-taskSort="asc" class="btn btn-sm @(Model.TaskSortOrder == "asc" ? "btn-light" : "btn-outline-light")">Älteste zuerst</a>
+            </div>
+        </div>
+
+        @if (!Model.Eintraege.Any())
+        {
+            <div class="text-secondary">Noch keine Einträge vorhanden.</div>
+        }
+        else
+        {
+            const int previewLength = 160;
+
+            <div class="daily-entry-list">
+                @foreach (var item in Model.Eintraege)
+                {
+                    var fullText = item.Beschreibung ?? string.Empty;
+                    var hasLongDescription = fullText.Length > previewLength;
+                    var shortText = hasLongDescription ? fullText[..previewLength] + "..." : fullText;
+
+                    <article class="daily-entry-item">
+                        <div class="row g-3 align-items-stretch">
+                            <div class="col-xl-3 col-md-4">
+                                <div class="entry-meta h-100">
+                                    <div class="entry-date">@item.Datum</div>
+                                    <div>@item.Tag</div>
+                                    <div class="entry-time">@item.Zeit</div>
+                                    <div><span class="entry-hours">@item.Stunden h</span></div>
+                                </div>
+                            </div>
+
+                            <div class="col-xl-7 col-md-5">
+                                <div class="h-100">
+                                    <div class="entry-customer">@item.Kunde</div>
+                                    <h4 class="entry-task">@item.Aufgabe</h4>
+
+                                    @if (hasLongDescription)
+                                    {
+                                        <p class="entry-text" id="entry-preview-@item.Id">@shortText</p>
+                                        <p class="entry-text d-none" id="entry-full-@item.Id">@fullText</p>
+                                        <button type="button"
+                                                class="entry-toggle"
+                                                data-entry-id="@item.Id"
+                                                data-expanded="false">
+                                            Mehr anzeigen
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <p class="entry-text">@fullText</p>
+                                    }
+
+                                    @if (item.AufgabeId.HasValue)
+                                    {
+                                        <button type="button"
+                                                class="entry-toggle js-task-comments-toggle"
+                                                data-entry-id="@item.Id"
+                                                data-expanded="false">
+                                            Kommentare anzeigen
+                                        </button>
+
+                                        <div id="entry-comments-@item.Id" class="entry-comments-box d-none">
+                                            @if (!item.Kommentare.Any())
+                                            {
+                                                <p class="entry-text">Es gibt keine Kommentare.</p>
+                                            }
+                                            else
+                                            {
+                                                @foreach (var kommentar in item.Kommentare)
+                                                {
+                                                    <div class="entry-comment-row">
+                                                        <div class="entry-comment-meta">
+                                                            <strong>@kommentar.Autor</strong> · @kommentar.ErstelltAm.ToString("dd.MM.yyyy HH:mm")
+                                                        </div>
+                                                        <p class="entry-comment-text">@kommentar.Inhalt</p>
+                                                    </div>
+                                                }
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="col-xl-2 col-md-3">
+                                <div class="entry-actions h-100">
+                                    <a asp-action="EditEntry"
+                                       asp-route-tagesberichtId="@Model.TagesberichtId"
+                                       asp-route-entryId="@item.Id"
+                                       asp-route-taskSort="@Model.TaskSortOrder"
+                                       class="btn btn-sm btn-outline-light">Bearbeiten</a>
+
+                                    <form asp-action="DeleteEntry" method="post" class="m-0">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="tagesberichtId" value="@Model.TagesberichtId" />
+                                        <input type="hidden" name="entryId" value="@item.Id" />
+                                        <input type="hidden" name="taskSort" value="@Model.TaskSortOrder" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger w-100">Löschen</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+@section Scripts {
+    @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+
+    <script>
+        document.addEventListener("click", function (event) {
+            var trigger = event.target.closest(".entry-toggle");
+            if (!trigger) {
+                return;
+            }
+
+            if (trigger.classList.contains("js-task-comments-toggle")) {
+                return;
+            }
+
+            var entryId = trigger.getAttribute("data-entry-id");
+            var preview = document.getElementById("entry-preview-" + entryId);
+            var full = document.getElementById("entry-full-" + entryId);
+            if (!preview || !full) {
+                return;
+            }
+
+            var expanded = trigger.getAttribute("data-expanded") === "true";
+            if (expanded) {
+                preview.classList.remove("d-none");
+                full.classList.add("d-none");
+                trigger.textContent = "Mehr anzeigen";
+                trigger.setAttribute("data-expanded", "false");
+            } else {
+                preview.classList.add("d-none");
+                full.classList.remove("d-none");
+                trigger.textContent = "Weniger anzeigen";
+                trigger.setAttribute("data-expanded", "true");
+            }
+        });
+
+        (function () {
+            function applyKundeFilter(kundeSelect) {
+                var targetId = kundeSelect.getAttribute("data-task-select");
+                if (!targetId) {
+                    return;
+                }
+
+                var aufgabeSelect = document.getElementById(targetId);
+                if (!aufgabeSelect) {
+                    return;
+                }
+
+                var selectedKunde = kundeSelect.value;
+
+                Array.prototype.forEach.call(aufgabeSelect.querySelectorAll("optgroup"), function (group) {
+                    var groupKunde = group.getAttribute("data-customer-id");
+                    var matches = !selectedKunde || groupKunde === selectedKunde;
+                    group.hidden = !matches;
+                    group.disabled = !matches;
+                });
+
+                Array.prototype.forEach.call(aufgabeSelect.querySelectorAll("option[data-customer-id]"), function (option) {
+                    var optionKunde = option.getAttribute("data-customer-id");
+                    var matches = !selectedKunde || optionKunde === selectedKunde;
+                    option.hidden = !matches;
+                    option.disabled = !matches;
+                });
+
+                var current = aufgabeSelect.options[aufgabeSelect.selectedIndex];
+                if (current && current.disabled) {
+                    aufgabeSelect.value = "";
+                }
+            }
+
+            Array.prototype.forEach.call(document.querySelectorAll(".js-kunde-select"), function (kundeSelect) {
+                applyKundeFilter(kundeSelect);
+                kundeSelect.addEventListener("change", function () {
+                    applyKundeFilter(kundeSelect);
+                });
+            });
+        })();
+
+        document.addEventListener("click", function (event) {
+            var trigger = event.target.closest(".js-task-comments-toggle");
+            if (!trigger) {
+                return;
+            }
+
+            var entryId = trigger.getAttribute("data-entry-id");
+            var commentsBox = document.getElementById("entry-comments-" + entryId);
+            if (!commentsBox) {
+                return;
+            }
+
+            var expanded = trigger.getAttribute("data-expanded") === "true";
+            if (expanded) {
+                commentsBox.classList.add("d-none");
+                trigger.textContent = "Kommentare anzeigen";
+                trigger.setAttribute("data-expanded", "false");
+            } else {
+                commentsBox.classList.remove("d-none");
+                trigger.textContent = "Kommentare ausblenden";
+                trigger.setAttribute("data-expanded", "true");
+            }
+        });
+    </script>
+}

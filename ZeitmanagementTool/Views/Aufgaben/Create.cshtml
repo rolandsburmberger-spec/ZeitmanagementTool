@@ -1,0 +1,306 @@
+@model ZeitmanagementTool.Models.Aufgabe
+@using Microsoft.AspNetCore.Mvc.Rendering
+@using System.Linq
+
+@{
+    ViewData["Title"] = "Aufgabe erstellen";
+    var employeeOptions = ((IEnumerable<SelectListItem>?)ViewBag.ZugewieseneBenutzerIds ?? Enumerable.Empty<SelectListItem>()).ToList();
+    var managerOptions = ((IEnumerable<SelectListItem>?)ViewBag.MitErstellerIds ?? Enumerable.Empty<SelectListItem>()).ToList();
+}
+
+<div class="page-header">
+    <h1>Aufgabe erstellen</h1>
+    <a asp-action="Index" class="btn btn-secondary btn-sm">Zurück zur Liste</a>
+</div>
+
+<div class="ztm-card">
+    <form asp-action="Create" method="post">
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+        <div class="mb-3">
+            <label asp-for="Titel" class="form-label"></label>
+            <input asp-for="Titel" class="form-control" />
+            <span asp-validation-for="Titel" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Beschreibung" class="form-label"></label>
+            <textarea asp-for="Beschreibung" class="form-control" rows="4"></textarea>
+            <span asp-validation-for="Beschreibung" class="text-danger"></span>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-4">
+                <label asp-for="Prioritaet" class="form-label"></label>
+                <select asp-for="Prioritaet" class="form-select">
+                    <option value="Niedrig">Niedrig</option>
+                    <option value="Mittel">Mittel</option>
+                    <option value="Hoch">Hoch</option>
+                </select>
+                <span asp-validation-for="Prioritaet" class="text-danger"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Status" class="form-label"></label>
+                <select asp-for="Status" class="form-select" asp-items="ViewBag.StatusOptionen"></select>
+                <span asp-validation-for="Status" class="text-danger"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Faelligkeitsdatum" class="form-label"></label>
+                <input asp-for="Faelligkeitsdatum" type="date" class="form-control" />
+                <span asp-validation-for="Faelligkeitsdatum" class="text-danger"></span>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="KundeId" class="form-label"></label>
+            <div class="input-group">
+                <select asp-for="KundeId" class="form-select" asp-items="ViewBag.KundeId" id="KundeId">
+                    <option value="">-- Kunde auswählen --</option>
+                </select>
+                <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#neuerKundeModal">
+                    Neuen Kunden anlegen
+                </button>
+            </div>
+            <span asp-validation-for="KundeId" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Mitarbeiter</label>
+            <div id="selectedEmployeesContainer"></div>
+            <div class="list-group">
+                @foreach (var employee in employeeOptions)
+                {
+                    var isSelected = employee.Selected;
+                    <div class="list-group-item d-flex justify-content-between align-items-center employee-row @(isSelected ? "employee-row--selected" : "employee-row--available")"
+                         data-employee-id="@employee.Value"
+                         data-selected="@(isSelected ? "true" : "false")">
+                        <span class="employee-name">@employee.Text</span>
+                        <button type="button"
+                                class="btn btn-sm @(isSelected ? "btn-outline-danger" : "btn-outline-primary") js-employee-toggle"
+                                data-employee-id="@employee.Value">
+                            @(isSelected ? "−" : "+")
+                        </button>
+                    </div>
+                }
+            </div>
+            <small class="text-muted">Mit <strong>+</strong> Mitarbeiter hinzufügen, mit <strong>−</strong> wieder entfernen.</small>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Weitere Manager (Mit-Ersteller)</label>
+            <div id="selectedManagersContainer"></div>
+            @if (managerOptions.Count == 0)
+            {
+                <div class="text-muted small">Keine weiteren Manager verfügbar.</div>
+            }
+            else
+            {
+                <div class="list-group">
+                    @foreach (var manager in managerOptions)
+                    {
+                        var isSelected = manager.Selected;
+                        <div class="list-group-item d-flex justify-content-between align-items-center employee-row @(isSelected ? "employee-row--selected" : "employee-row--available")"
+                             data-manager-id="@manager.Value"
+                             data-selected="@(isSelected ? "true" : "false")">
+                            <span class="employee-name">@manager.Text</span>
+                            <button type="button"
+                                    class="btn btn-sm @(isSelected ? "btn-outline-danger" : "btn-outline-primary") js-manager-toggle"
+                                    data-manager-id="@manager.Value">
+                                @(isSelected ? "−" : "+")
+                            </button>
+                        </div>
+                    }
+                </div>
+            }
+            <small class="text-muted">Diese Manager gelten zusätzlich als Ersteller und dürfen u. a. die Zeiterfassung starten.</small>
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-success">Speichern</button>
+            <a asp-action="Index" class="btn btn-secondary">Abbrechen</a>
+        </div>
+    </form>
+</div>
+
+<div class="modal fade" id="neuerKundeModal" tabindex="-1" aria-labelledby="neuerKundeModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="neuerKundeModalLabel">Neuen Kunden anlegen</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="neuerKundeName" class="form-label">Name</label>
+                    <input type="text" class="form-control" id="neuerKundeName" maxlength="100" autocomplete="off" />
+                </div>
+                <div id="neuerKundeError" class="text-danger small" role="alert"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
+                <button type="button" class="btn btn-primary" id="neuerKundeSpeichern">Speichern</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+
+    <script>
+        (function () {
+            function setupSelectionList(options) {
+                const container = document.getElementById(options.containerId);
+                if (!container) {
+                    return;
+                }
+
+                function renderHiddenInputs() {
+                    container.innerHTML = "";
+                    const selectedRows = document.querySelectorAll("[" + options.dataIdAttr + "][data-selected='true']");
+                    selectedRows.forEach(row => {
+                        const itemId = row.getAttribute(options.dataIdAttr);
+                        const input = document.createElement("input");
+                        input.type = "hidden";
+                        input.name = options.inputName;
+                        input.value = itemId;
+                        container.appendChild(input);
+                    });
+                }
+
+                document.addEventListener("click", function (event) {
+                    const button = event.target.closest("." + options.toggleClass);
+                    if (!button) {
+                        return;
+                    }
+
+                    const itemId = button.getAttribute(options.dataIdAttr);
+                    const row = document.querySelector("[" + options.dataIdAttr + "='" + itemId + "']");
+                    if (!row) {
+                        return;
+                    }
+
+                    const isSelected = row.getAttribute("data-selected") === "true";
+                    row.setAttribute("data-selected", isSelected ? "false" : "true");
+
+                    if (isSelected) {
+                        button.textContent = "+";
+                        button.classList.remove("btn-outline-danger");
+                        button.classList.add("btn-outline-primary");
+                        row.classList.remove("employee-row--selected");
+                        row.classList.add("employee-row--available");
+                    } else {
+                        button.textContent = "−";
+                        button.classList.remove("btn-outline-primary");
+                        button.classList.add("btn-outline-danger");
+                        row.classList.remove("employee-row--available");
+                        row.classList.add("employee-row--selected");
+                    }
+
+                    renderHiddenInputs();
+                });
+
+                renderHiddenInputs();
+            }
+
+            setupSelectionList({
+                containerId: "selectedEmployeesContainer",
+                dataIdAttr: "data-employee-id",
+                toggleClass: "js-employee-toggle",
+                inputName: "selectedBenutzerIds"
+            });
+
+            setupSelectionList({
+                containerId: "selectedManagersContainer",
+                dataIdAttr: "data-manager-id",
+                toggleClass: "js-manager-toggle",
+                inputName: "selectedManagerIds"
+            });
+        })();
+    </script>
+
+    <script>
+        (function () {
+            const modalElement = document.getElementById("neuerKundeModal");
+            const nameInput = document.getElementById("neuerKundeName");
+            const errorBox = document.getElementById("neuerKundeError");
+            const saveButton = document.getElementById("neuerKundeSpeichern");
+            const kundeSelect = document.getElementById("KundeId");
+            if (!modalElement || !nameInput || !saveButton || !kundeSelect) {
+                return;
+            }
+
+            const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+
+            modalElement.addEventListener("shown.bs.modal", function () {
+                nameInput.value = "";
+                errorBox.textContent = "";
+                nameInput.focus();
+            });
+
+            nameInput.addEventListener("keydown", function (event) {
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    saveButton.click();
+                }
+            });
+
+            saveButton.addEventListener("click", async function () {
+                const name = nameInput.value.trim();
+                errorBox.textContent = "";
+                if (!name) {
+                    errorBox.textContent = "Bitte geben Sie einen Kundennamen ein.";
+                    return;
+                }
+
+                const tokenInput = document.querySelector('form input[name="__RequestVerificationToken"]');
+                if (!tokenInput) {
+                    errorBox.textContent = "CSRF-Token nicht gefunden.";
+                    return;
+                }
+
+                const formData = new FormData();
+                formData.append("name", name);
+                formData.append("__RequestVerificationToken", tokenInput.value);
+
+                saveButton.disabled = true;
+                try {
+                    const response = await fetch("/Kunden/CreateQuick", {
+                        method: "POST",
+                        body: formData,
+                        headers: { "Accept": "application/json" }
+                    });
+
+                    if (!response.ok) {
+                        let message = "Speichern fehlgeschlagen.";
+                        try {
+                            const errorPayload = await response.json();
+                            if (errorPayload && errorPayload.error) {
+                                message = errorPayload.error;
+                            }
+                        } catch (_) { /* Body nicht als JSON lesbar */ }
+                        errorBox.textContent = message;
+                        return;
+                    }
+
+                    const payload = await response.json();
+                    const idValue = String(payload.id);
+                    let option = Array.from(kundeSelect.options).find(o => o.value === idValue);
+                    if (!option) {
+                        option = document.createElement("option");
+                        option.value = idValue;
+                        option.textContent = payload.name;
+                        kundeSelect.appendChild(option);
+                    }
+                    kundeSelect.value = idValue;
+                    kundeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+                    modal.hide();
+                } catch (err) {
+                    errorBox.textContent = "Netzwerkfehler beim Speichern.";
+                } finally {
+                    saveButton.disabled = false;
+                }
+            });
+        })();
+    </script>
+}

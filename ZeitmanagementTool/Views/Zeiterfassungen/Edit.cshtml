@@ -1,0 +1,129 @@
+@model ZeitmanagementTool.ViewModels.Zeiterfassungen.ZeiterfassungEditViewModel
+
+@{
+    ViewData["Title"] = "Zeiterfassung bearbeiten";
+}
+
+<h1>Zeiterfassung bearbeiten</h1>
+
+<form asp-action="Edit" method="post" id="editZeiterfassungForm">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="ZeiterfassungId" />
+    <input type="hidden" asp-for="AufgabeId" />
+    <input type="hidden" name="konflikteBestaetigt" id="konflikteBestaetigt" value="false" />
+
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="mb-3">
+        <label asp-for="Startzeit" class="form-label">Startzeit</label>
+        <input asp-for="Startzeit" type="datetime-local" class="form-control" value="@Model.Startzeit.ToString("yyyy-MM-ddTHH:mm")" />
+        <span asp-validation-for="Startzeit" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Endzeit" class="form-label">Endzeit</label>
+        <input asp-for="Endzeit" type="datetime-local" class="form-control" value="@(Model.Endzeit?.ToString("yyyy-MM-ddTHH:mm") ?? string.Empty)" />
+        <span asp-validation-for="Endzeit" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="PauseGesamtMinuten" class="form-label">Pause (Minuten)</label>
+        <input asp-for="PauseGesamtMinuten" type="number" min="0" class="form-control" />
+        <span asp-validation-for="PauseGesamtMinuten" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Speichern</button>
+    <a asp-controller="Aufgaben" asp-action="Details" asp-route-id="@Model.AufgabeId" class="btn btn-secondary">Zurück</a>
+</form>
+
+<div id="konfliktDialog" class="modal fade" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Zeitkonflikte erkannt</h5>
+            </div>
+            <div class="modal-body">
+                <p>Durch die neue Zeitangabe werden folgende Zeiterfassungen verändert:</p>
+                <ul id="konfliktListe" class="list-unstyled"></ul>
+                <p class="mt-2 text-warning fw-semibold">Möchten Sie trotzdem speichern?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="konfliktAbbrechen">Abbrechen</button>
+                <button type="button" class="btn btn-danger" id="konfliktBestaetigen">Verstanden – speichern</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+    <script>
+        (function () {
+            const form = document.getElementById('editZeiterfassungForm');
+            const flag = document.getElementById('konflikteBestaetigt');
+            const dialog = document.getElementById('konfliktDialog');
+            const liste = document.getElementById('konfliktListe');
+            const btnAbbrechen = document.getElementById('konfliktAbbrechen');
+            const btnBestaetigen = document.getElementById('konfliktBestaetigen');
+
+            let bsModal = null;
+
+            form.addEventListener('submit', async function (e) {
+                if (flag.value === 'true') return; // already confirmed, submit normally
+
+                const startzeitVal = form.querySelector('[name="Startzeit"]').value;
+                const endzeitVal = form.querySelector('[name="Endzeit"]').value;
+
+                if (!endzeitVal) return; // no end time → no conflict possible, submit normally
+
+                e.preventDefault();
+
+                const token = form.querySelector('[name="__RequestVerificationToken"]').value;
+                const zeiterfassungId = form.querySelector('[name="ZeiterfassungId"]').value;
+
+                const body = new FormData();
+                body.append('__RequestVerificationToken', token);
+                body.append('id', zeiterfassungId);
+                body.append('neuVon', startzeitVal);
+                body.append('neuBis', endzeitVal);
+
+                let preview;
+                try {
+                    const resp = await fetch('/Zeiterfassungen/CheckConflict', { method: 'POST', body });
+                    if (!resp.ok) return; // server error → let form submit and show server error
+                    preview = await resp.json();
+                } catch {
+                    return; // network error → let form submit
+                }
+
+                if (!preview.hatKonflikt) {
+                    form.submit();
+                    return;
+                }
+
+                liste.innerHTML = '';
+                (preview.loeschungen || []).concat(preview.kuerzungen || []).forEach(function (e) {
+                    const li = document.createElement('li');
+                    li.className = 'mb-1';
+                    li.textContent = e.beschreibungFuerPrompt;
+                    liste.appendChild(li);
+                });
+
+                if (!bsModal) {
+                    bsModal = new bootstrap.Modal(dialog);
+                }
+                bsModal.show();
+            });
+
+            btnAbbrechen.addEventListener('click', function () {
+                if (bsModal) bsModal.hide();
+            });
+
+            btnBestaetigen.addEventListener('click', function () {
+                flag.value = 'true';
+                if (bsModal) bsModal.hide();
+                form.submit();
+            });
+        })();
+    </script>
+}

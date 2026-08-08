@@ -1,0 +1,93 @@
+@model IEnumerable<ZeitmanagementTool.Models.Kunde>
+@using System.Text.Json
+@using ZeitmanagementTool.Controllers
+
+@{
+    ViewData["Title"] = "Kunden";
+    var blockingTasksJson = TempData["KundeBlockingTasks"] as string;
+    var blockingTasks = string.IsNullOrEmpty(blockingTasksJson)
+        ? null
+        : JsonSerializer.Deserialize<List<KundenController.BlockingTaskInfo>>(blockingTasksJson);
+}
+
+<div class="page-header">
+    <h1>Kunden</h1>
+    <div class="page-header-actions">
+        <a asp-action="Create" class="btn btn-primary">Neuen Kunden anlegen</a>
+        <a asp-action="Archiv" class="btn btn-outline-secondary">Archiv</a>
+    </div>
+</div>
+
+@if (TempData["KundeMessage"] is string kundeMessage)
+{
+    <div class="alert alert-success">@kundeMessage</div>
+}
+
+@if (TempData["KundeError"] is string kundeError)
+{
+    <div class="alert alert-danger">
+        <div>@kundeError</div>
+        @if (blockingTasks != null && blockingTasks.Count > 0)
+        {
+            <ul class="mb-0 mt-2">
+                @foreach (var task in blockingTasks)
+                {
+                    <li>
+                        <a asp-controller="Aufgaben" asp-action="Details" asp-route-id="@task.Id" class="alert-link">@task.Titel</a>
+                        <span class="text-muted">(@task.Status)</span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+}
+
+<div class="filter-bar">
+    <form asp-action="Index" method="get" class="row g-2 align-items-end">
+        <div class="col-12 col-md-6">
+            <label class="form-label">Suche</label>
+            <input type="text" name="suchbegriff" value="@(ViewData["Suchbegriff"] as string)" class="form-control" placeholder="Kunden durchsuchen" />
+        </div>
+        <div class="col-12 col-md-2 d-grid">
+            <button type="submit" class="btn btn-primary">Suchen</button>
+        </div>
+        <div class="col-12 col-md-2 d-grid">
+            <a asp-action="Index" class="btn btn-outline-secondary">Zurücksetzen</a>
+        </div>
+    </form>
+</div>
+
+<div class="table-responsive">
+    <table class="table ztm-table mb-0">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (!Model.Any())
+            {
+                <tr>
+                    <td colspan="2" class="text-muted fst-italic py-4 text-center">Keine Kunden gefunden.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td class="fw-medium">@item.Name</td>
+                        <td>
+                            <div class="d-flex gap-1 flex-nowrap">
+                                <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Details</a>
+                                <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Bearbeiten</a>
+                                <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger">Archivieren</a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,21 @@
+@model ZeitmanagementTool.Models.Kunde
+
+@{
+    ViewData["Title"] = "Kundendetails";
+}
+
+<div class="page-header">
+    <h1>Kundendetails</h1>
+    <div class="page-header-actions">
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">Bearbeiten</a>
+        <a asp-action="Index" class="btn btn-secondary btn-sm">Zurück zur Liste</a>
+    </div>
+</div>
+
+<div class="ztm-card" style="max-width: 480px;">
+    <span class="detail-label">Name</span>
+    <div class="detail-value fw-medium fs-5">@Model.Name</div>
+
+    <span class="detail-label">Interne ID</span>
+    <div class="detail-value text-muted">@Model.Id</div>
+</div>

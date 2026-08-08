@@ -1,0 +1,169 @@
+@model ZeitmanagementTool.ViewModels.AktiveZeiterfassungViewModel
+@functions {
+    static string FmtSek(int s)
+    {
+        s = Math.Max(0, s);
+        return $"{s / 3600:00}:{(s % 3600) / 60:00}:{s % 60:00}";
+    }
+}
+@{
+    var currentUrl = Context.Request.Path.ToString() + Context.Request.QueryString.ToString();
+    var aufgabeUrl = Url.Action("Details", "Aufgaben", new { id = Model.AufgabeId })!;
+    string statusText, statusClass;
+    if (Model.IstUnterbrochen)
+    {
+        statusText = "Unterbrochen";
+        statusClass = "bg-warning text-dark";
+    }
+    else if (Model.IstPausiert)
+    {
+        statusText = "Pausiert";
+        statusClass = "bg-warning text-dark";
+    }
+    else
+    {
+        statusText = "Läuft";
+        statusClass = "bg-success";
+    }
+}
+
+<div id="tracking-overlay" class="tracking-overlay">
+    <div class="tracking-overlay-header">
+        <span class="badge @statusClass tracking-overlay-status">@statusText</span>
+        <button type="button"
+                id="tracking-overlay-minimize"
+                class="tracking-overlay-minimize-btn ms-auto"
+                aria-label="Minimieren"
+                title="Minimieren">&#8212;</button>
+    </div>
+    <div class="tracking-overlay-body">
+        <div class="tracking-overlay-title">
+            <a href="@aufgabeUrl" class="tracking-overlay-task-link" title="@Model.AufgabeTitel">@Model.AufgabeTitel</a>
+        </div>
+        <div id="overlay-timer" class="tracking-overlay-timer">@FmtSek(Model.NettoSekunden)</div>
+        @if (Model.IstPausiert)
+        {
+            <div class="tracking-overlay-pause-info">&#9888; Unterbrochen seit <span id="overlay-pause-timer">@FmtSek(Model.PauseSekunden)</span></div>
+        }
+        else if (Model.IstUnterbrochen)
+        {
+            <div class="tracking-overlay-pause-info">&#9888; Unterbrochen seit <span id="overlay-interrupt-timer">@FmtSek(Model.UnterbrechungSekunden)</span></div>
+        }
+    </div>
+    <div class="tracking-overlay-actions">
+        @if (!Model.IstUnterbrochen)
+        {
+            <form method="post" action="@Url.Action("Pause", "Zeiterfassungen")" class="m-0 flex-fill">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="aufgabeId" value="@Model.AufgabeId" />
+                <input type="hidden" name="returnUrl" value="@currentUrl" />
+                <button type="submit" class="btn @(Model.IstPausiert ? "btn-success" : "btn-warning") tracking-overlay-btn w-100">
+                    @(Model.IstPausiert ? "Fortsetzen" : "Unterbrechen")
+                </button>
+            </form>
+            <form method="post" action="@Url.Action("Stop", "Zeiterfassungen")" class="m-0 flex-fill">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="aufgabeId" value="@Model.AufgabeId" />
+                <input type="hidden" name="returnUrl" value="@currentUrl" />
+                <button type="submit" class="btn btn-danger tracking-overlay-btn w-100">Stop</button>
+            </form>
+        }
+        else
+        {
+            <div class="d-flex flex-column gap-1 w-100">
+                <form method="post" action="@Url.Action("ResumeNormal", "Zeiterfassungen")" class="m-0">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="zeiterfassungId" value="@Model.ZeiterfassungId" />
+                    <input type="hidden" name="returnUrl" value="@currentUrl" />
+                    <button type="submit" class="btn btn-success tracking-overlay-btn w-100" title="Unterbrechungszeit z&auml;hlt als Arbeitszeit">Normal Fortsetzen</button>
+                </form>
+                <form method="post" action="@Url.Action("ResumeInterrupted", "Zeiterfassungen")" class="m-0">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="zeiterfassungId" value="@Model.ZeiterfassungId" />
+                    <input type="hidden" name="returnUrl" value="@currentUrl" />
+                    <button type="submit" class="btn btn-warning tracking-overlay-btn w-100" title="Unterbrechungszeit wird als Pause abgezogen">Unterbrechung abziehen</button>
+                </form>
+            </div>
+        }
+    </div>
+</div>
+
+<div id="tracking-overlay-minimized" class="tracking-overlay-minimized d-none">
+    <button type="button"
+            class="tracking-overlay-minimized-btn"
+            id="tracking-overlay-restore"
+            aria-label="Zeiterfassung anzeigen">
+        <span class="tracking-overlay-minimized-icon">&#9203;</span>
+        <span id="overlay-timer-mini" class="tracking-overlay-minimized-time">@FmtSek(Model.NettoSekunden)</span>
+    </button>
+</div>
+
+<script>
+    (function () {
+        var nettoSek = @Model.NettoSekunden;
+        var renderMs = new Date('@Model.RenderZeitUtc.ToString("O")').getTime();
+        var frozen = @((Model.IstPausiert || Model.IstUnterbrochen).ToString().ToLowerInvariant());
+
+        function pad(v) { return String(v).padStart(2, '0'); }
+        function fmt(s) {
+            s = Math.max(0, Math.floor(s));
+            return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor((s % 3600) / 60)) + ':' + pad(s % 60);
+        }
+        function getSek() {
+            return frozen ? nettoSek : nettoSek + Math.floor((Date.now() - renderMs) / 1000);
+        }
+
+        var unterbrechungSek = @Model.UnterbrechungSekunden;
+        function getInterruptSek() {
+            return unterbrechungSek + Math.floor((Date.now() - renderMs) / 1000);
+        }
+
+        var pauseSek = @Model.PauseSekunden;
+        function getPauseSek() {
+            return pauseSek + Math.floor((Date.now() - renderMs) / 1000);
+        }
+
+        var timerEl = document.getElementById('overlay-timer');
+        var timerMini = document.getElementById('overlay-timer-mini');
+        var interruptEl = document.getElementById('overlay-interrupt-timer');
+        var pauseEl = document.getElementById('overlay-pause-timer');
+
+        function tick() {
+            var text = fmt(getSek());
+            if (timerEl) timerEl.textContent = text;
+            if (timerMini) timerMini.textContent = text;
+            if (interruptEl) interruptEl.textContent = fmt(getInterruptSek());
+            if (pauseEl) pauseEl.textContent = fmt(getPauseSek());
+        }
+
+        tick();
+        if (!frozen || interruptEl || pauseEl) setInterval(tick, 1000);
+
+        var overlay = document.getElementById('tracking-overlay');
+        var minimizedEl = document.getElementById('tracking-overlay-minimized');
+        var minimizeBtn = document.getElementById('tracking-overlay-minimize');
+        var restoreBtn = document.getElementById('tracking-overlay-restore');
+        var storageKey = 'ztm-overlay-minimized';
+
+        if (overlay && minimizedEl && localStorage.getItem(storageKey) === '1') {
+            overlay.classList.add('d-none');
+            minimizedEl.classList.remove('d-none');
+        }
+
+        if (minimizeBtn && overlay && minimizedEl) {
+            minimizeBtn.addEventListener('click', function () {
+                overlay.classList.add('d-none');
+                minimizedEl.classList.remove('d-none');
+                localStorage.setItem(storageKey, '1');
+            });
+        }
+
+        if (restoreBtn && overlay && minimizedEl) {
+            restoreBtn.addEventListener('click', function () {
+                overlay.classList.remove('d-none');
+                minimizedEl.classList.add('d-none');
+                localStorage.removeItem(storageKey);
+            });
+        }
+    })();
+</script>

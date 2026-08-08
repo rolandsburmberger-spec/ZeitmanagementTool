@@ -1,0 +1,167 @@
+﻿@using ZeitmanagementTool.Constants
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - ZeitmanagementTool</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/ZeitmanagementTool.styles.css" asp-append-version="true" />
+    <style>
+        @@media (min-width: 576px) {
+            .navbar .nav-item.dropdown:not(#notification-wrapper):hover > .dropdown-menu {
+                display: block;
+                margin-top: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-dark border-bottom mb-3" style="background: var(--ztm-navy);">
+            <div class="container-fluid">
+                <a class="navbar-brand fw-semibold" asp-area="" asp-controller="Home" asp-action="Index">ZeitmanagementTool</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+                        aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+                    <ul class="navbar-nav flex-grow-1">
+                        <li class="nav-item">
+                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                        </li>
+                        @if (User.Identity?.IsAuthenticated ?? false)
+                        {
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle" asp-area="" asp-controller="Aufgaben" asp-action="Index" id="aufgabenDropdown" role="button" aria-expanded="false">
+                                    Aufgaben
+                                </a>
+                                <ul class="dropdown-menu" aria-labelledby="aufgabenDropdown">
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Aufgaben" asp-action="Archiv">Aufgabenarchiv</a></li>
+                                </ul>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-controller="Aufgaben" asp-action="Index">Aufgaben</a>
+                            </li>
+                        }
+                        @if (User.Identity?.IsAuthenticated ?? false)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-controller="Tagesberichte" asp-action="Index">Tagesberichte</a>
+                            </li>
+                        }
+                        @if (User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Manager))
+                        {
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle" asp-area="" asp-controller="Kunden" asp-action="Index" id="kundenDropdown" role="button" aria-expanded="false">
+                                    Kunden
+                                </a>
+                                <ul class="dropdown-menu" aria-labelledby="kundenDropdown">
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Kunden" asp-action="Archiv">Kundenarchiv</a></li>
+                                </ul>
+                            </li>
+                        }
+                        @if (User.IsInRole(RoleNames.Admin))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-controller="Benutzerverwaltung" asp-action="Index">Benutzerverwaltung</a>
+                            </li>
+                        }
+                    </ul>
+                    <ul class="navbar-nav">
+                        @if (User.Identity?.IsAuthenticated ?? false)
+                        {
+                            <li class="nav-item" id="notification-container">
+                                @await Html.PartialAsync("_BenachrichtigungenDropdown", new ZeitmanagementTool.ViewModels.Benachrichtigungen.BenachrichtigungenDropdownViewModel())
+                            </li>
+                            <li class="nav-item">
+                                @{
+                                    var vollerName = User.FindFirst("FullName")?.Value;
+                                    var emailAnzeige = User.Identity!.Name;
+                                    var benutzerAnzeige = string.IsNullOrWhiteSpace(vollerName)
+                                        ? emailAnzeige
+                                        : $"{vollerName} ({emailAnzeige})";
+                                }
+                                <span class="nav-link opacity-75">@benutzerAnzeige</span>
+                            </li>
+                            <li class="nav-item">
+                                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-link nav-link border-0">Abmelden</button>
+                                </form>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Account" asp-action="Login">Anmelden</a>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+    <div class="container">
+        @if (TempData["ZombieTracking"] is string zombieAufgabe)
+        {
+            <div class="alert alert-warning alert-dismissible fade show mt-2" role="alert">
+                <strong>Zeiterfassung unterbrochen!</strong> Die Zeiterfassung f&uuml;r <em>@zombieAufgabe</em> wurde beim letzten Sitzungsende unterbrochen. Bitte &uuml;ber das Timer-Widget fortsetzen oder die Unterbrechungszeit abziehen.
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Schlie&szlig;en"></button>
+            </div>
+        }
+        <main role="main" class="pb-3">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top footer text-muted">
+        <div class="container">
+            &copy; 2026 - ZeitmanagementTool - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+        </div>
+    </footer>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @if (User.Identity?.IsAuthenticated ?? false)
+    {
+        @await Component.InvokeAsync("AktiveZeiterfassung")
+    }
+    @if (User.Identity?.IsAuthenticated ?? false)
+    {
+        <script>
+            async function loadNotifications() {
+                const response = await fetch('/Benachrichtigungen/Dropdown', { cache: 'no-store' });
+                if (!response.ok) {
+                    return;
+                }
+
+                const html = await response.text();
+                const container = document.getElementById('notification-container');
+                if (container) {
+                    container.innerHTML = html;
+                }
+            }
+
+            loadNotifications();
+
+            const connection = new signalR.HubConnectionBuilder()
+                .withUrl('/hubs/benachrichtigungen')
+                .withAutomaticReconnect()
+                .build();
+
+            connection.on('notification-received', function () {
+                loadNotifications();
+            });
+
+            connection.start().catch(function () { });
+        </script>
+    }
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

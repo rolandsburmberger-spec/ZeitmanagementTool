@@ -1,0 +1,306 @@
+@model ZeitmanagementTool.ViewModels.Tagesberichte.TagesberichteIndexViewModel
+
+@{
+    ViewData["Title"] = "Tagesberichte";
+
+    var prevMonth = Model.CalendarMonth.AddMonths(-1);
+    var nextMonth = Model.CalendarMonth.AddMonths(1);
+}
+
+
+<div class="tb-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="h3 m-0">Tagesberichte</h1>
+            <div class="tb-muted">Einstieg über Kalender und offene Berichtstage (ab März 2026)</div>
+        </div>
+    </div>
+
+    @if (User.IsInRole("Admin"))
+    {
+        <div class="mb-3">
+            @if (TempData["GenerateReportsMessage"] is string generateMsg)
+            {
+                <div class="alert alert-success py-2">@generateMsg</div>
+            }
+            <form asp-action="GenerateMissingReports" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-sm btn-outline-warning">
+                    Fehlende Tagesberichte erzeugen
+                </button>
+            </form>
+            <span class="tb-muted ms-2 small">Erzeugt fehlende Tagesberichte für alle aktiven Benutzer (ab März 2026 bis gestern).</span>
+        </div>
+    }
+
+    <div class="tb-tabs mb-4">
+        <a asp-action="Index" asp-route-tab="open" class="btn @(Model.ActiveTab == "open" ? "btn-light" : "btn-outline-light")">Offene Tage</a>
+        <a asp-action="Index" asp-route-tab="overview" class="btn @(Model.ActiveTab == "overview" ? "btn-light" : "btn-outline-light")">Berichtsliste</a>
+        <a asp-action="Index" asp-route-tab="week" class="btn @(Model.ActiveTab == "week" ? "btn-light" : "btn-outline-light")">Wochensummierung</a>
+        <a asp-action="Index" asp-route-tab="month" class="btn @(Model.ActiveTab == "month" ? "btn-light" : "btn-outline-light")">Monatssummierung</a>
+    </div>
+
+    <div class="row g-4 align-items-start">
+        <div class="col-xl-4 col-lg-5">
+            <aside class="tb-card d-grid gap-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <a asp-action="Index" asp-route-tab="@Model.ActiveTab" asp-route-year="@prevMonth.Year" asp-route-month="@prevMonth.Month" class="btn btn-sm btn-outline-light">&lsaquo;</a>
+                    <h2 class="h6 m-0">@Model.CalendarMonthLabel</h2>
+                    <a asp-action="Index" asp-route-tab="@Model.ActiveTab" asp-route-year="@nextMonth.Year" asp-route-month="@nextMonth.Month" class="btn btn-sm btn-outline-light">&rsaquo;</a>
+                </div>
+
+                <div class="tb-calendar-grid">
+                    <div class="tb-calendar-dayname">Mo</div>
+                    <div class="tb-calendar-dayname">Di</div>
+                    <div class="tb-calendar-dayname">Mi</div>
+                    <div class="tb-calendar-dayname">Do</div>
+                    <div class="tb-calendar-dayname">Fr</div>
+                    <div class="tb-calendar-dayname">Sa</div>
+                    <div class="tb-calendar-dayname">So</div>
+
+                    @foreach (var day in Model.CalendarDays)
+                    {
+                        var dayClass = "tb-calendar-day";
+                        if (!day.IsCurrentMonth)
+                        {
+                            dayClass += " tb-calendar-day--muted";
+                        }
+                        if (day.IsToday)
+                        {
+                            dayClass += " tb-calendar-day--today";
+                        }
+                        if (day.IsRelevant)
+                        {
+                            if (day.IsOpen)
+                            {
+                                dayClass += " tb-calendar-day--open";
+                            }
+                            else if (day.HasWarning)
+                            {
+                                dayClass += " tb-calendar-day--warning";
+                            }
+                            else
+                            {
+                                dayClass += " tb-calendar-day--closed";
+                            }
+                        }
+
+                        <form asp-action="OpenByDate" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="datum" value="@day.Date.ToString("yyyy-MM-dd")" />
+                            <button type="submit" class="@dayClass w-100" title="@day.Date.ToString("dd.MM.yyyy")">
+                                @day.Date.Day
+                            </button>
+                        </form>
+                    }
+                </div>
+
+                <div class="tb-muted small">
+                    <span class="text-danger">?</span> offen / fehlt,
+                    <span class="text-warning">?</span> unvollständig,
+                    <span class="text-success">?</span> vorhanden
+                </div>
+
+                @if (TempData["ArbeitsprofilMessage"] is string profileSaved)
+                {
+                    <div class="alert alert-success py-2 m-0">@profileSaved</div>
+                }
+                @if (TempData["ArbeitsprofilError"] is string profileError)
+                {
+                    <div class="alert alert-danger py-2 m-0">@profileError</div>
+                }
+
+                <section>
+                    <h3 class="h6 mb-2">Arbeitsprofil</h3>
+                    <form asp-action="UpdateArbeitsprofil" method="post" class="d-grid gap-2">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="tab" value="@Model.ActiveTab" />
+                        <input type="hidden" name="year" value="@Model.CalendarMonth.Year" />
+                        <input type="hidden" name="month" value="@Model.CalendarMonth.Month" />
+
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label small">Kernzeit Start</label>
+                                <input name="KernzeitStart" type="time" class="form-control form-control-sm" value="@Model.Arbeitsprofil.KernzeitStart.ToString(@"hh\:mm")" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small">Kernzeit Ende</label>
+                                <input name="KernzeitEnde" type="time" class="form-control form-control-sm" value="@Model.Arbeitsprofil.KernzeitEnde.ToString(@"hh\:mm")" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="form-label small">Pause (Minuten, min. 30)</label>
+                            <input name="PauseMinuten" type="number" min="30" class="form-control form-control-sm" value="@Model.Arbeitsprofil.PauseMinuten" />
+                        </div>
+
+                        <label class="form-label small mb-1">Arbeitstage</label>
+                        <div class="tb-settings-grid">
+                            <label class="tb-day-toggle"><input type="checkbox" name="ArbeitetMontag" value="true" @(Model.Arbeitsprofil.ArbeitetMontag ? "checked" : null) />Mo</label>
+                            <label class="tb-day-toggle"><input type="checkbox" name="ArbeitetDienstag" value="true" @(Model.Arbeitsprofil.ArbeitetDienstag ? "checked" : null) />Di</label>
+                            <label class="tb-day-toggle"><input type="checkbox" name="ArbeitetMittwoch" value="true" @(Model.Arbeitsprofil.ArbeitetMittwoch ? "checked" : null) />Mi</label>
+                            <label class="tb-day-toggle"><input type="checkbox" name="ArbeitetDonnerstag" value="true" @(Model.Arbeitsprofil.ArbeitetDonnerstag ? "checked" : null) />Do</label>
+                            <label class="tb-day-toggle"><input type="checkbox" name="ArbeitetFreitag" value="true" @(Model.Arbeitsprofil.ArbeitetFreitag ? "checked" : null) />Fr</label>
+                            <label class="tb-day-toggle"><input type="checkbox" name="ArbeitetSamstag" value="true" @(Model.Arbeitsprofil.ArbeitetSamstag ? "checked" : null) />Sa</label>
+                            <label class="tb-day-toggle"><input type="checkbox" name="ArbeitetSonntag" value="true" @(Model.Arbeitsprofil.ArbeitetSonntag ? "checked" : null) />So</label>
+                        </div>
+
+                        <button type="submit" class="btn btn-sm btn-outline-light">Arbeitsprofil speichern</button>
+                    </form>
+                </section>
+            </aside>
+        </div>
+
+        <div class="col-xl-8 col-lg-7">
+            <section class="tb-card">
+                @if (Model.ActiveTab == "week")
+                {
+                    <h2 class="h5 mb-3">Wochensummierung</h2>
+                    <table class="table tb-table mb-0">
+                        <thead>
+                            <tr><th>Woche</th><th>Berichte</th><th>Stunden</th></tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Wochensummen.Any())
+                            {
+                                <tr><td colspan="3" class="tb-muted">Keine Wochensummen verfügbar.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var row in Model.Wochensummen)
+                                {
+                                    <tr><td>@row.Label</td><td>@row.BerichteAnzahl</td><td>@row.Stunden h</td></tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                }
+                else if (Model.ActiveTab == "month")
+                {
+                    <h2 class="h5 mb-3">Monatssummierung</h2>
+                    <table class="table tb-table mb-0">
+                        <thead>
+                            <tr><th>Monat</th><th>Berichte</th><th>Stunden</th></tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Monatssummen.Any())
+                            {
+                                <tr><td colspan="3" class="tb-muted">Keine Monatssummen verfügbar.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var row in Model.Monatssummen)
+                                {
+                                    <tr><td>@row.Label</td><td>@row.BerichteAnzahl</td><td>@row.Stunden h</td></tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                }
+                else if (Model.ActiveTab == "open")
+                {
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h5 m-0">Offene Berichtstage</h2>
+                        <span class="tb-muted">@Model.OffeneTage.Count Einträge</span>
+                    </div>
+
+                    @if (!Model.OffeneTage.Any())
+                    {
+                        <div class="tb-muted">Keine offenen Tage gefunden.</div>
+                    }
+                    else
+                    {
+                        <div class="tb-open-list">
+                            @foreach (var item in Model.OffeneTage)
+                            {
+                                <div class="tb-open-item">
+                                    <div>
+                                        <div><strong>@item.Date.ToString("dd.MM.yyyy")</strong> (@item.DayName)</div>
+                                        <div class="tb-muted">@item.Reason</div>
+                                    </div>
+
+                                    <form asp-action="OpenByDate" method="post" class="m-0">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="datum" value="@item.Date.ToString("yyyy-MM-dd")" />
+                                        <button type="submit" class="btn btn-sm btn-outline-light">Öffnen</button>
+                                    </form>
+                                </div>
+                            }
+                        </div>
+                    }
+                }
+                else
+                {
+                    <h2 class="h5 mb-3">Berichtsliste</h2>
+                    @if (Model.ShowUserColumn)
+                    {
+                        <form asp-action="Index" method="get" class="row g-2 align-items-end mb-3">
+                            <input type="hidden" name="tab" value="overview" />
+                            <div class="col-12 col-md-5">
+                                <label class="form-label">Mitarbeiter</label>
+                                <select name="mitarbeiterId" class="form-select" asp-items="@Model.MitarbeiterFilterOptionen">
+                                    <option value="">Alle</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-3 d-grid">
+                                <button type="submit" class="btn btn-primary">Filtern</button>
+                            </div>
+                            @if (!string.IsNullOrEmpty(Model.SelectedMitarbeiterId))
+                            {
+                                <div class="col-6 col-md-3 d-grid">
+                                    <a asp-action="Index" asp-route-tab="overview" class="btn btn-outline-light">Zurücksetzen</a>
+                                </div>
+                            }
+                        </form>
+                    }
+                    <div class="table-responsive">
+                        <table class="table tb-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Datum</th>
+                                    <th>Tag</th>
+                                    <th>Zeit</th>
+                                    <th>Pause</th>
+                                    <th>Rest</th>
+                                    <th>Stunden</th>
+                                    <th>Status</th>
+                                    @if (Model.ShowUserColumn)
+                                    {
+                                        <th>Mitarbeiter</th>
+                                    }
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (!Model.Berichte.Any())
+                                {
+                                    <tr><td colspan="@(Model.ShowUserColumn ? 9 : 8)" class="tb-muted">Keine Berichte vorhanden.</td></tr>
+                                }
+                                else
+                                {
+                                    @foreach (var item in Model.Berichte)
+                                    {
+                                        <tr>
+                                            <td>@item.Datum.ToString("dd.MM.yyyy")</td>
+                                            <td>@item.Tag</td>
+                                            <td>@item.Zeit</td>
+                                            <td>@item.Pause</td>
+                                            <td>@item.Rest</td>
+                                            <td>@item.Stunden h</td>
+                                            <td>@item.Status</td>
+                                            @if (Model.ShowUserColumn)
+                                            {
+                                                <td>@item.Name</td>
+                                            }
+                                            <td><a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-light">Öffnen</a></td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        </div>
+    </div>
+</div>

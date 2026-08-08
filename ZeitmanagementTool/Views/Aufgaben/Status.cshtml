@@ -1,0 +1,29 @@
+﻿@model ZeitmanagementTool.ViewModels.Aufgaben.AufgabeStatusUpdateViewModel
+
+@{
+    ViewData["Title"] = "Status ändern";
+}
+
+<h1>Status ändern</h1>
+
+<p><strong>Aufgabe:</strong> @Model.Titel</p>
+
+<form asp-action="Status" method="post">
+    <input type="hidden" asp-for="AufgabeId" />
+    <input type="hidden" asp-for="Titel" />
+
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="mb-3">
+        <label asp-for="Status" class="form-label"></label>
+        <select asp-for="Status" class="form-select" asp-items="ViewBag.StatusOptionen"></select>
+        <span asp-validation-for="Status" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Status speichern</button>
+    <a asp-action="Details" asp-route-id="@Model.AufgabeId" class="btn btn-secondary">Abbrechen</a>
+</form>
+
+@section Scripts {
+    @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+}

@@ -1,0 +1,43 @@
+a.navbar-brand {
+  white-space: normal;
+  word-break: break-all;
+  letter-spacing: -.01em;
+}
+
+a {
+  color: var(--ztm-primary, #2563eb);
+}
+
+.btn-primary {
+  color: #fff;
+  background-color: var(--ztm-primary, #2563eb);
+  border-color: var(--ztm-primary, #2563eb);
+}
+
+.btn-primary:hover {
+  background-color: var(--ztm-primary-hover, #1d4ed8);
+  border-color: var(--ztm-primary-hover, #1d4ed8);
+}
+
+.nav-pills .nav-link.active,
+.nav-pills .show > .nav-link {
+  background-color: var(--ztm-primary, #2563eb);
+  border-color: var(--ztm-primary, #2563eb);
+}
+
+.border-top {
+  border-top: 1px solid #e2e8f0 !important;
+}
+
+.border-bottom {
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.footer {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  white-space: nowrap;
+  line-height: 60px;
+  font-size: .875rem;
+}

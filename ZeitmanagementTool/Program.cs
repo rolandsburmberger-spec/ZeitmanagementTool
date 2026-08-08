@@ -1,0 +1,114 @@
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using ZeitmanagementTool.Configuration;
+using ZeitmanagementTool.Data;
+using ZeitmanagementTool.Hubs;
+using ZeitmanagementTool.Models;
+using ZeitmanagementTool.Services;
+
+// Builder für die Webanwendung erstellen, um Services zu registrieren und die Middleware Pipeline(app.UseHttpsRedirection() bis app.MapControllerRoute()) zu konfigurieren.
+var builder = WebApplication.CreateBuilder(args);
+
+// MVC + Views registrieren
+builder.Services.AddControllersWithViews();
+builder.Services.AddSignalR();
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+// EF Core mit MySQL konfigurieren
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
+
+// Identity inkl. Passwortregeln aktivieren
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.Password.RequireDigit = true;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireNonAlphanumeric = true;
+        options.Password.RequiredLength = 8;
+
+        // Brute-Force-Schutz: Temporäre Kontosperre nach wiederholten Fehlversuchen.
+        // Fünf Fehlversuche sperren den Account für fünf Minuten. Die Zählung wird bei erfolgreicher Anmeldung zurückgesetzt.
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+        options.Lockout.AllowedForNewUsers = true;
+    })
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddDefaultTokenProviders()
+    .AddClaimsPrincipalFactory<ApplicationUserClaimsPrincipalFactory>();
+
+// Login-/Fehlerpfade für geschützte Bereiche
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    // Wenn nicht eingeloggt, weiterleiten zur Login-Seite. Bei fehlenden Berechtigungen zur AccessDenied-Seite.
+    options.LoginPath = "/Account/Login";
+    options.AccessDeniedPath = "/Account/AccessDenied";
+});
+
+// Optionen (Options Pattern) für den Identity Datenseeder aus der Konfiguration laden
+// Für Seed Admin Email/Passwort bzw Admin wird automatisch angelegt (siehe IdentityDataSeeder)
+builder.Services.Configure<IdentitySeedOptions>(
+    builder.Configuration.GetSection(IdentitySeedOptions.SectionName));
+
+builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<IAufgabenArchivService, AufgabenArchivService>();
+builder.Services.AddScoped<ZeiterfassungKonfliktService>();
+builder.Services.AddScoped<ZeiterfassungAbschlussService>();
+
+// Hier wird aus dem vorher konfigurierten builder die fertige Anwendung erstellt
+// Vorher wurden Services registriert, DB konfiguriert, Identity aktiviert, etc. Jetzt wird die App gebaut und die Middleware-Pipeline definiert.
+var app = builder.Build();
+
+// Migrationen beim Start anwenden.
+// Beim Start der Anwendung wird ein ServiceScope erstellt, damit auf registrierte Services zugegriffen werden kann
+using (var scope = app.Services.CreateScope())
+{
+    // holt den ApplicationDbContext aus dem Dependency-Injection-Container, damit die Migrationen angewendet werden können
+    // Praktisch weil so sichergestellt wird, dass die Datenbank immer auf dem neuesten Stand ist, wenn die Anwendung startet (z.B. nach einem Update mit neuen Migrationen)
+    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await dbContext.Database.MigrateAsync();
+}
+
+// Rollen + Standard-Admin sicherstellen
+// Initialisiert beim Start Rollen und einen Standard-Admin.
+await IdentityDataSeeder.SeedAsync(app.Services);
+
+await AufgabeStatusDataNormalizer.NormalizeAsync(app.Services);
+
+// Vorführdaten auch außerhalb von Development seedbar (z. B. für eine öffentlich gehostete Demo),
+// steuerbar über die Konfiguration: "SeedPresentationData": true bzw. Umgebungsvariable SeedPresentationData=true
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("SeedPresentationData"))
+{
+    await PresentationDataSeeder.SeedAsync(app.Services);
+}
+
+if (!app.Environment.IsDevelopment())
+{
+    // Bei Fehlern wird die Fehlerseite unter /Home/Error angezeigt
+    app.UseExceptionHandler("/Home/Error");
+    // HSTS (HTTP Strict Transport Security) aktivieren, damit Browser nur über HTTPS verbinden. In Produktion wichtig für Sicherheit
+    app.UseHsts();
+}
+
+// Alle HTTP-Anfragen werden automatisch auf HTTPS umgeleitet, damit die Verbindung sicher ist
+app.UseHttpsRedirection();
+// Statische Dateien (CSS, JS, Bilder) werden direkt aus dem wwwroot-Ordner geliefert
+app.UseStaticFiles();
+// Routing System aktivieren, damit die Anfragen an die richtigen Controller/Actions weitergeleitet werden können
+app.UseRouting();
+
+// Prüft, ob der Benutzer authentifiziert ist (eingeloggt) und ob er die nötigen Berechtigungen hat, um auf bestimmte Bereiche zuzugreifen. Wichtig für geschützte Seiten.
+app.UseAuthentication();
+app.UseAuthorization();
+
+// Standardroute für Controller-basierte Navigation
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Home}/{action=Index}/{id?}");
+
+app.MapHub<BenachrichtigungHub>("/hubs/benachrichtigungen");
+
+// Startet die Webanwendung und beginnt, HTTP-Anfragen zu akzeptieren. Ab hier läuft die App und reagiert auf Benutzeranfragen.
+app.Run();

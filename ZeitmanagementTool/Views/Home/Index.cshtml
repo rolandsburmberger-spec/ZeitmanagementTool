@@ -1,0 +1,80 @@
+@model ZeitmanagementTool.ViewModels.Home.HomeIndexViewModel
+
+@{
+    ViewData["Title"] = "Startseite";
+    var vm = Model ?? new ZeitmanagementTool.ViewModels.Home.HomeIndexViewModel();
+}
+
+@if (vm.IstAdminOderManager)
+{
+    <div class="page-header">
+        <h1>Dashboard</h1>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-md-6">
+            <div class="card h-100 ztm-card stat-card">
+                <div class="card-body">
+                    <div class="stat-label">Offene Aufgaben</div>
+                    <div class="stat-number">@vm.OffeneAufgaben</div>
+                    <a asp-controller="Aufgaben" asp-action="Index" asp-route-filter="open" class="btn btn-sm btn-outline-primary">Anzeigen</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <div class="card h-100 ztm-card stat-card border-danger">
+                <div class="card-body">
+                    <div class="stat-label">Überfällige Aufgaben</div>
+                    <div class="stat-number text-danger">@vm.UeberfaelligeAufgaben</div>
+                    <a asp-controller="Aufgaben" asp-action="Index" asp-route-filter="overdue" class="btn btn-sm btn-outline-danger">Anzeigen</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="ztm-card">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 m-0">Letzte Benachrichtigungen</h2>
+        </div>
+        @if (!vm.LetzteBenachrichtigungen.Any())
+        {
+            <p class="text-muted mb-0">Keine Benachrichtigungen vorhanden.</p>
+        }
+        else
+        {
+            <div class="list-group list-group-flush">
+                @foreach (var item in vm.LetzteBenachrichtigungen)
+                {
+                    <div class="list-group-item px-0">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div>
+                                <div class="fw-semibold">@item.Titel</div>
+                                <div class="text-muted">@item.Nachricht</div>
+                                <div class="small text-muted mt-1">@item.ErstelltAm.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</div>
+                            </div>
+                        </div>
+                        <div class="mt-2 d-flex gap-2">
+                            @if (!string.IsNullOrWhiteSpace(item.LinkUrl))
+                            {
+                                <a asp-controller="Benachrichtigungen" asp-action="Open" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Öffnen</a>
+                            }
+                            <form asp-controller="Benachrichtigungen" asp-action="Delete" method="post" class="m-0">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Löschen</button>
+                            </form>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="text-center py-5">
+        <h1 class="display-5 fw-semibold">Willkommen</h1>
+        <p class="text-muted">ZeitmanagementTool – Ihre Aufgaben und Zeiten immer im Blick.</p>
+    </div>
+}

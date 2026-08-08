@@ -1,0 +1,67 @@
+﻿@model IReadOnlyList<ZeitmanagementTool.ViewModels.Zeiterfassungen.ZeiterfassungIndexItemViewModel>
+
+@{
+    ViewData["Title"] = "Zeiterfassungen";
+}
+
+<h1>Zeiterfassungen</h1>
+
+@if (ViewData["AktiverFilter"] is string aktiverFilter)
+{
+    <div class="alert alert-info py-2 d-flex justify-content-between align-items-center">
+        <span>Filter aktiv: <strong>@aktiverFilter</strong></span>
+        <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Filter aufheben</a>
+    </div>
+}
+
+<table class="table">
+    <thead>
+        <tr>
+            <th>Datum</th>
+            <th>Aufgabe</th>
+            <th>Benutzer</th>
+            <th>Zeit</th>
+            <th>Pause</th>
+            <th>Netto</th>
+            <th>Status</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (!Model.Any())
+        {
+            <tr>
+                <td colspan="8" class="text-muted">Keine Zeiterfassungen vorhanden.</td>
+            </tr>
+        }
+        else
+        {
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td>@item.Datum</td>
+                    <td>@item.AufgabeTitel</td>
+                    <td>@item.BenutzerName</td>
+                    <td>@item.Zeitfenster</td>
+                    <td>@item.Pause</td>
+                    <td>@item.Netto h</td>
+                    <td>
+                        @if (item.IstAktiv)
+                        {
+                            <span class="badge bg-success">@(item.IstPausiert ? "Pausiert" : "Läuft")</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">Beendet</span>
+                        }
+                    </td>
+                    <td>
+                        <a asp-action="Details" asp-route-id="@item.ZeiterfassungId" class="btn btn-sm btn-outline-primary">Details</a>
+                        <a asp-action="Edit" asp-route-id="@item.ZeiterfassungId" class="btn btn-sm btn-outline-secondary">Bearbeiten</a>
+                    </td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+

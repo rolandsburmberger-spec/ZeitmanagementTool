@@ -1,0 +1,213 @@
+@model ZeitmanagementTool.ViewModels.Tagesberichte.TagesberichtEintragFormViewModel
+@using ZeitmanagementTool.ViewModels.Tagesberichte
+
+@{
+    ViewData["Title"] = "Eintrag bearbeiten";
+    var entryId = (int)(ViewData["EntryId"] ?? 0);
+    var sort = (string?)ViewData["TaskSortOrder"] ?? "desc";
+    var groups = (IReadOnlyList<CustomerTaskGroupViewModel>?)ViewData["CustomerTaskGroups"] ?? [];
+    var reportDate = ViewData["ReportDate"] as DateTime?;
+}
+
+<h1>Eintrag bearbeiten</h1>
+
+<form asp-action="EditEntry" method="post" id="editEntryForm">
+    <input type="hidden" name="entryId" value="@entryId" />
+    <input type="hidden" asp-for="TagesberichtId" />
+    <input type="hidden" name="taskSort" value="@sort" />
+    <input type="hidden" name="konflikteBestaetigt" id="konflikteBestaetigt" value="false" />
+
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label asp-for="KundeId" class="form-label">Kunde</label>
+            <select asp-for="KundeId" class="form-select js-kunde-select" data-task-select="editEntryAufgabe">
+                <option value="">-- Kunde auswählen --</option>
+                @foreach (var group in groups)
+                {
+                    <option value="@group.CustomerId">@group.CustomerName</option>
+                }
+            </select>
+            <span asp-validation-for="KundeId" class="text-danger"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="AufgabeId" class="form-label">Aufgabe</label>
+            <select asp-for="AufgabeId" class="form-select js-aufgabe-select" id="editEntryAufgabe">
+                <option value="">-- Aufgabe auswählen (optional) --</option>
+                @foreach (var group in groups)
+                {
+                    <optgroup label="@group.CustomerName" data-customer-id="@group.CustomerId">
+                        @foreach (var task in group.Tasks)
+                        {
+                            <option value="@task.TaskId" data-customer-id="@group.CustomerId">@task.TaskTitle (@task.CreatedAt.ToString("dd.MM.yyyy"))</option>
+                        }
+                    </optgroup>
+                }
+            </select>
+            <span asp-validation-for="AufgabeId" class="text-danger"></span>
+        </div>
+
+        <div class="col-12">
+            @if (reportDate.HasValue)
+            {
+                <div class="text-secondary small mb-1">Datum: @reportDate.Value.ToString("dd.MM.yyyy")</div>
+            }
+            <label asp-for="Beschreibung" class="form-label">Beschreibung</label>
+            <textarea asp-for="Beschreibung" class="form-control" rows="4"></textarea>
+            <span asp-validation-for="Beschreibung" class="text-danger"></span>
+        </div>
+
+        <div class="col-md-6">
+            <label asp-for="VonZeit" class="form-label">Von</label>
+            <input asp-for="VonZeit" type="time" class="form-control" />
+            <span asp-validation-for="VonZeit" class="text-danger"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="BisZeit" class="form-label">Bis</label>
+            <input asp-for="BisZeit" type="time" class="form-control" />
+            <span asp-validation-for="BisZeit" class="text-danger"></span>
+        </div>
+    </div>
+
+    <div class="mt-3">
+        <button type="submit" class="btn btn-primary">Speichern</button>
+        <a asp-action="Details" asp-route-id="@Model.TagesberichtId" asp-route-taskSort="@sort" class="btn btn-secondary">Zurück</a>
+    </div>
+</form>
+
+<div id="konfliktDialog" class="modal fade" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Zeitkonflikte erkannt</h5>
+            </div>
+            <div class="modal-body">
+                <p>Durch die neue Zeitangabe werden folgende Zeiterfassungen verändert:</p>
+                <ul id="konfliktListe" class="list-unstyled"></ul>
+                <p class="mt-2 text-warning fw-semibold">Möchten Sie trotzdem speichern?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="konfliktAbbrechen">Abbrechen</button>
+                <button type="button" class="btn btn-danger" id="konfliktBestaetigen">Verstanden – speichern</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+    <script>
+        (function () {
+            function applyKundeFilter(kundeSelect) {
+                var targetId = kundeSelect.getAttribute("data-task-select");
+                if (!targetId) {
+                    return;
+                }
+
+                var aufgabeSelect = document.getElementById(targetId);
+                if (!aufgabeSelect) {
+                    return;
+                }
+
+                var selectedKunde = kundeSelect.value;
+
+                Array.prototype.forEach.call(aufgabeSelect.querySelectorAll("optgroup"), function (group) {
+                    var groupKunde = group.getAttribute("data-customer-id");
+                    var matches = !selectedKunde || groupKunde === selectedKunde;
+                    group.hidden = !matches;
+                    group.disabled = !matches;
+                });
+
+                Array.prototype.forEach.call(aufgabeSelect.querySelectorAll("option[data-customer-id]"), function (option) {
+                    var optionKunde = option.getAttribute("data-customer-id");
+                    var matches = !selectedKunde || optionKunde === selectedKunde;
+                    option.hidden = !matches;
+                    option.disabled = !matches;
+                });
+
+                var current = aufgabeSelect.options[aufgabeSelect.selectedIndex];
+                if (current && current.disabled) {
+                    aufgabeSelect.value = "";
+                }
+            }
+
+            Array.prototype.forEach.call(document.querySelectorAll(".js-kunde-select"), function (kundeSelect) {
+                applyKundeFilter(kundeSelect);
+                kundeSelect.addEventListener("change", function () {
+                    applyKundeFilter(kundeSelect);
+                });
+            });
+        })();
+
+        (function () {
+            const reportDateStr = '@(reportDate.HasValue ? reportDate.Value.ToString("yyyy-MM-dd") : "")';
+            const form = document.getElementById('editEntryForm');
+            const flag = document.getElementById('konflikteBestaetigt');
+            const dialog = document.getElementById('konfliktDialog');
+            const liste = document.getElementById('konfliktListe');
+            const btnAbbrechen = document.getElementById('konfliktAbbrechen');
+            const btnBestaetigen = document.getElementById('konfliktBestaetigen');
+            const entryIdVal = '@entryId';
+
+            let bsModal = null;
+
+            form.addEventListener('submit', async function (e) {
+                if (flag.value === 'true') return;
+                if (!reportDateStr) return;
+
+                const vonZeit = form.querySelector('[name="VonZeit"]').value;
+                const bisZeit = form.querySelector('[name="BisZeit"]').value;
+
+                if (!vonZeit || !bisZeit) return;
+
+                e.preventDefault();
+
+                const neuVon = reportDateStr + 'T' + vonZeit;
+                const neuBis = reportDateStr + 'T' + bisZeit;
+                const token = form.querySelector('[name="__RequestVerificationToken"]').value;
+
+                const body = new FormData();
+                body.append('__RequestVerificationToken', token);
+                body.append('entryId', entryIdVal);
+                body.append('neuVon', neuVon);
+                body.append('neuBis', neuBis);
+
+                let preview;
+                try {
+                    const resp = await fetch('/Tagesberichte/CheckConflictEntry', { method: 'POST', body });
+                    if (!resp.ok) return;
+                    preview = await resp.json();
+                } catch {
+                    return;
+                }
+
+                if (!preview.hatKonflikt) {
+                    form.submit();
+                    return;
+                }
+
+                liste.innerHTML = '';
+                (preview.loeschungen || []).concat(preview.kuerzungen || []).forEach(function (e) {
+                    const li = document.createElement('li');
+                    li.className = 'mb-1';
+                    li.textContent = e.beschreibungFuerPrompt;
+                    liste.appendChild(li);
+                });
+
+                if (!bsModal) {
+                    bsModal = new bootstrap.Modal(dialog);
+                }
+                bsModal.show();
+            });
+
+            btnAbbrechen.addEventListener('click', function () {
+                if (bsModal) bsModal.hide();
+            });
+
+            btnBestaetigen.addEventListener('click', function () {
+                flag.value = 'true';
+                if (bsModal) bsModal.hide();
+                form.submit();
+            });
+        })();
+    </script>
+}

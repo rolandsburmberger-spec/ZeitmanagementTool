@@ -1,0 +1,38 @@
+﻿@model IEnumerable<ZeitmanagementTool.Models.Kunde>
+
+@{
+    ViewData["Title"] = "Kundenarchiv";
+}
+
+<h1>Kundenarchiv</h1>
+
+<p>
+    <a asp-action="Index" class="btn btn-outline-secondary">Zurück zur aktiven Liste</a>
+</p>
+
+<table class="table">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Archiviert am</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var item in Model)
+    {
+        <tr>
+            <td>@item.Name</td>
+            <td>@item.ArchivedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+            <td>
+                <a asp-action="Details" asp-route-id="@item.Id">Details</a> |
+                <form asp-action="Restore" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@item.Id" />
+                    <button type="submit" class="btn btn-link p-0 align-baseline">Wiederherstellen</button>
+                </form>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>

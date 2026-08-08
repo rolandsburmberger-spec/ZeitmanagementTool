@@ -1,0 +1,651 @@
+@model ZeitmanagementTool.ViewModels.Aufgaben.AufgabeDetailsViewModel
+@using ZeitmanagementTool.Constants
+@using Microsoft.AspNetCore.Mvc.Rendering
+
+@{
+    ViewData["Title"] = "Aufgabendetails";
+    var aufgabe = Model.Aufgabe;
+    var zugewieseneMitarbeiter = aufgabe.ZugewieseneBenutzer?.Any() == true
+        ? string.Join(", ", aufgabe.ZugewieseneBenutzer.Select(u => u.VollstaendigerName))
+        : (aufgabe.ZugewiesenerBenutzer?.VollstaendigerName ?? "Nicht zugewiesen");
+    var kannVerwalten = User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Manager);
+    var istArchiviert = aufgabe.IsArchived;
+    var statusOptionen = (ViewBag.StatusOptionen as IEnumerable<SelectListItem>)?.ToList() ?? [];
+    var kannStatusAendern = !istArchiviert && statusOptionen.Count > 0;
+    var kannKommentarErstellen = !istArchiviert && (kannVerwalten
+        || aufgabe.ZugewiesenerBenutzerId == Model.CurrentUserId
+        || (aufgabe.ZugewieseneBenutzer?.Any(u => u.Id == Model.CurrentUserId) ?? false));
+    var ownActiveTracking = Model.Zeiterfassungen.FirstOrDefault(z => z.IstAktiv && z.BenutzerId == Model.CurrentUserId);
+
+    string StatusBadgeClass(string? status) => (status ?? string.Empty).Trim().ToLowerInvariant() switch {
+        "offen"           => "status-badge status-offen",
+        "in bearbeitung"  => "status-badge status-inbearbeitung",
+        "abgeschlossen"   => "status-badge status-abgeschlossen",
+        _                 => "status-badge status-archiviert"
+    };
+
+    string PrioBadgeClass(string? prio) => (prio ?? string.Empty).Trim().ToLowerInvariant() switch {
+        "hoch"   => "prio-badge prio-hoch",
+        "niedrig"=> "prio-badge prio-niedrig",
+        _        => "prio-badge prio-mittel"
+    };
+}
+
+<div class="py-2">
+    <div class="page-header">
+        <h1>Aufgabendetails</h1>
+        <div class="page-header-actions">
+            @if (kannVerwalten && !istArchiviert)
+            {
+                <a asp-action="Edit" asp-route-id="@aufgabe.AufgabeId" class="btn btn-outline-secondary btn-sm">Bearbeiten</a>
+                <form asp-action="Archive" method="post" class="m-0">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@aufgabe.AufgabeId" />
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Archivieren</button>
+                </form>
+            }
+            @if (istArchiviert)
+            {
+                <a asp-action="Archiv" class="btn btn-secondary btn-sm">Zurück zum Archiv</a>
+            }
+            else
+            {
+                <a asp-action="Index" class="btn btn-secondary btn-sm">Zurück zur Liste</a>
+            }
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <section class="ztm-card mb-3">
+                <span class="detail-label">Titel</span>
+                <h2 class="h4 mb-3">@aufgabe.Titel</h2>
+
+                <span class="detail-label">Beschreibung</span>
+                <div class="detail-value">
+                    @if (string.IsNullOrWhiteSpace(aufgabe.Beschreibung))
+                    {
+                        <em class="text-muted fst-italic">Keine Beschreibung vorhanden.</em>
+                    }
+                    else
+                    {
+                        @aufgabe.Beschreibung
+                    }
+                </div>
+            </section>
+
+            <section class="ztm-card">
+                <h3 class="h5 mb-3">Aufgabenverlauf (Zeiten &amp; Kommentare)</h3>
+
+                @if (istArchiviert)
+                {
+                    <div class="alert alert-info py-2">Diese Aufgabe ist archiviert und nur noch lesbar.</div>
+                }
+
+                @if (TempData["TrackingMessage"] is string trackingMessage)
+                {
+                    <div class="alert alert-success py-2">@trackingMessage</div>
+                }
+
+                @if (TempData["TrackingError"] is string trackingError)
+                {
+                    var linkAufgabeId = TempData["TrackingErrorLinkAufgabeId"] as int?;
+                    var linkAufgabeTitel = TempData["TrackingErrorLinkAufgabeTitel"] as string;
+                    <div class="alert alert-danger py-2">
+                        @trackingError
+                        @if (linkAufgabeId.HasValue && !string.IsNullOrWhiteSpace(linkAufgabeTitel))
+                        {
+                            <a asp-controller="Aufgaben" asp-action="Details" asp-route-id="@linkAufgabeId.Value"
+                               class="alert-link ms-1">Zur laufenden Aufgabe wechseln.</a>
+                        }
+                    </div>
+                }
+
+                @if (kannKommentarErstellen)
+                {
+                    <form asp-controller="Kommentare" asp-action="Create" method="post" class="mb-3">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="aufgabeId" value="@aufgabe.AufgabeId" />
+                        <textarea asp-for="NeuerKommentar.Inhalt" class="form-control mb-2" rows="3" placeholder="Kommentar schreiben..."></textarea>
+                        <span asp-validation-for="NeuerKommentar.Inhalt" class="text-danger d-block mb-2"></span>
+                        @if (User.IsInRole(RoleNames.Employee) && !kannVerwalten)
+                        {
+                            <div class="form-check mb-2">
+                                <input asp-for="NeuerKommentar.ManagerBenachrichtigen" class="form-check-input" />
+                                <label asp-for="NeuerKommentar.ManagerBenachrichtigen" class="form-check-label">Manager benachrichtigen</label>
+                            </div>
+                        }
+                        <button type="submit" class="btn btn-primary btn-sm">Kommentar speichern</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="text-muted fst-italic mb-3">Du kannst Kommentare nur zu dir zugewiesenen Aufgaben erstellen.</p>
+                }
+
+                @{
+                    var timeEvents = Model.Zeiterfassungen
+                        .Select(t => new ZeitmanagementTool.ViewModels.Aufgaben.AufgabenTimelineEventViewModel
+                        {
+                            Time = t.IstUnterbrochen
+                                ? (t.UnterbrochenAm ?? t.Startzeit)
+                                : (t.Endzeit ?? t.Startzeit),
+                            Type = "time",
+                            TimeItem = t
+                        });
+                    var commentEvents = Model.Kommentare
+                        .Select(c => new ZeitmanagementTool.ViewModels.Aufgaben.AufgabenTimelineEventViewModel
+                        {
+                            Time = c.Erstellungsdatum,
+                            Type = "comment",
+                            CommentItem = c
+                        });
+                    var tageseintragEvents = Model.Tageseintraege
+                        .Select(e => new ZeitmanagementTool.ViewModels.Aufgaben.AufgabenTimelineEventViewModel
+                        {
+                            Time = e.Bis,
+                            Type = "tageseintrag",
+                            TageseintragItem = e
+                        });
+                    // Verlauf chronologisch ASC (älteste zuerst), damit Kommentare, Zeiterfassungen
+                    // und Tagesberichts-Einträge zeitlich nachvollziehbar gemischt erscheinen.
+                    var events = timeEvents
+                        .Concat(commentEvents)
+                        .Concat(tageseintragEvents)
+                        .OrderBy(x => x.Time)
+                        .ToList();
+                }
+
+                @if (!events.Any())
+                {
+                    <p class="text-muted fst-italic">Noch kein Verlauf vorhanden.</p>
+                }
+                else
+                {
+                    <div class="comment-list">
+                        @foreach (var item in events)
+                        {
+                            if (item.Type == "time" && item.TimeItem != null)
+                            {
+                                var tracking = item.TimeItem;
+                                var canEditTracking = !istArchiviert && (kannVerwalten || tracking.BenutzerId == Model.CurrentUserId);
+                                <article class="timeline-item">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                        <div>
+                                            <div><strong>@tracking.BenutzerName</strong> · @tracking.Startzeit.ToString("dd.MM.yyyy")</div>
+                                            <div class="timeline-meta">
+                                                @tracking.Startzeit.ToString("HH:mm") - @(tracking.Endzeit?.ToString("HH:mm") ?? "läuft") · Unterbrechung: @tracking.PauseGesamtMinuten min · Netto: @((tracking.NettoMinuten / 60).ToString("00")):@((tracking.NettoMinuten % 60).ToString("00")) h
+                                                @if (tracking.IstAktiv)
+                                                {
+                                                    <span class="badge bg-success ms-2">@(tracking.IstPausiert ? "Pausiert" : "Läuft")</span>
+                                                }
+                                                else if (tracking.IstUnterbrochen)
+                                                {
+                                                    <span class="badge bg-warning text-dark ms-2">Unterbrochen</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-secondary ms-2">Beendet</span>
+                                                }
+                                            </div>
+                                        </div>
+
+                                        @if (canEditTracking)
+                                        {
+                                            <div class="d-flex gap-1">
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-secondary js-tracking-edit-toggle"
+                                                        data-target="tracking-edit-@tracking.ZeiterfassungId">
+                                                    Bearbeiten
+                                                </button>
+                                                <a asp-controller="Zeiterfassungen"
+                                                   asp-action="Delete"
+                                                   asp-route-id="@tracking.ZeiterfassungId"
+                                                   class="btn btn-sm btn-outline-danger">
+                                                    Löschen
+                                                </a>
+                                            </div>
+                                        }
+                                    </div>
+
+                                    @if (canEditTracking)
+                                    {
+                                        <form id="tracking-edit-@tracking.ZeiterfassungId"
+                                              asp-controller="Zeiterfassungen"
+                                              asp-action="UpdateFromTask"
+                                              method="post"
+                                              class="row g-2 align-items-end d-none js-tracking-update-form"
+                                              data-task-title="@aufgabe.Titel"
+                                              data-old-start="@tracking.Startzeit.ToString("HH:mm")"
+                                              data-old-end="@(tracking.Endzeit?.ToString("HH:mm") ?? "läuft")"
+                                              data-old-pause="@tracking.PauseGesamtMinuten">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="zeiterfassungId" value="@tracking.ZeiterfassungId" />
+                                            <div class="col-md-3">
+                                                <label class="form-label">Start</label>
+                                                <input type="time" name="startZeit" class="form-control" value="@tracking.Startzeit.ToString("HH:mm")" />
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label">Ende</label>
+                                                <input type="time" name="endZeit" class="form-control" value="@(tracking.Endzeit?.ToString("HH:mm") ?? string.Empty)" />
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label">Unterbrechung (Min)</label>
+                                                <input type="number" name="pauseGesamtMinuten" min="0" max="1440" class="form-control" value="@tracking.PauseGesamtMinuten" />
+                                            </div>
+                                            <div class="col-md-3 d-grid">
+                                                <button type="submit" class="btn btn-primary">Zeit speichern</button>
+                                            </div>
+                                            <div class="col-md-3 d-grid">
+                                                <button type="button"
+                                                        class="btn btn-secondary js-tracking-edit-toggle"
+                                                        data-target="tracking-edit-@tracking.ZeiterfassungId">
+                                                    Abbrechen
+                                                </button>
+                                            </div>
+                                        </form>
+                                    }
+                                </article>
+                            }
+                            else if (item.Type == "tageseintrag" && item.TageseintragItem != null)
+                            {
+                                var eintrag = item.TageseintragItem;
+                                var nettoMinuten = eintrag.DauerMinuten;
+                                <article class="timeline-item">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                        <div>
+                                            <div><strong>@eintrag.BenutzerName</strong> · @eintrag.Datum.ToString("dd.MM.yyyy")</div>
+                                            <div class="timeline-meta">
+                                                @eintrag.Von.ToString("HH:mm") - @eintrag.Bis.ToString("HH:mm") · Dauer: @((nettoMinuten / 60).ToString("00")):@((nettoMinuten % 60).ToString("00")) h
+                                                <span class="badge bg-info text-dark ms-2">Tagesbericht</span>
+                                            </div>
+                                            @if (!string.IsNullOrWhiteSpace(eintrag.Beschreibung))
+                                            {
+                                                <p class="comment-text mt-2 mb-0">@eintrag.Beschreibung</p>
+                                            }
+                                        </div>
+                                        <div class="d-flex gap-1">
+                                            <a asp-controller="Tagesberichte"
+                                               asp-action="Details"
+                                               asp-route-id="@eintrag.TagesberichtId"
+                                               class="btn btn-sm btn-outline-secondary">
+                                                Zum Tagesbericht
+                                            </a>
+                                        </div>
+                                    </div>
+                                </article>
+                            }
+                            else if (item.Type == "comment" && item.CommentItem != null)
+                            {
+                                var kommentar = item.CommentItem;
+                                var canManageThisComment = !istArchiviert && (Model.CanManageComments
+                                    || (kommentar.AutorId == Model.CurrentUserId && (
+                                        aufgabe.ZugewiesenerBenutzerId == Model.CurrentUserId
+                                        || (aufgabe.ZugewieseneBenutzer?.Any(u => u.Id == Model.CurrentUserId) ?? false))));
+
+                                <article class="timeline-item">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <div>
+                                            <div class="timeline-meta">
+                                                <strong>@kommentar.AutorName</strong> · @kommentar.Erstellungsdatum.ToString("dd.MM.yyyy HH:mm")
+                                            </div>
+                                            <p class="comment-text">@kommentar.Inhalt</p>
+                                        </div>
+
+                                        @if (canManageThisComment)
+                                        {
+                                            <div class="d-flex gap-1">
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-secondary js-comment-edit-toggle"
+                                                        data-target="comment-edit-@kommentar.KommentarId">
+                                                    Bearbeiten
+                                                </button>
+                                                <a asp-controller="Kommentare" asp-action="Delete" asp-route-id="@kommentar.KommentarId" class="btn btn-sm btn-outline-danger">Löschen</a>
+                                            </div>
+                                        }
+                                    </div>
+
+                                    @if (canManageThisComment)
+                                    {
+                                        <form id="comment-edit-@kommentar.KommentarId"
+                                              asp-controller="Kommentare"
+                                              asp-action="Edit"
+                                              asp-route-id="@kommentar.KommentarId"
+                                              method="post"
+                                              class="mt-2 d-none">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="KommentarId" value="@kommentar.KommentarId" />
+                                            <input type="hidden" name="AufgabeId" value="@aufgabe.AufgabeId" />
+                                            <textarea name="Inhalt" class="form-control mb-2" rows="3">@kommentar.Inhalt</textarea>
+                                            <div class="d-flex gap-2">
+                                                <button type="submit" class="btn btn-sm btn-primary">Speichern</button>
+                                                <button type="button"
+                                                        class="btn btn-sm btn-secondary js-comment-edit-toggle"
+                                                        data-target="comment-edit-@kommentar.KommentarId">
+                                                    Abbrechen
+                                                </button>
+                                            </div>
+                                        </form>
+                                    }
+                                </article>
+                            }
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+
+        <div class="col-lg-4">
+            <aside class="ztm-card mb-3">
+                <h3 class="h5 mb-3">Aufgabeninformationen</h3>
+
+                <span class="detail-label">Priorität</span>
+                <div class="detail-value">
+                    <span class="@PrioBadgeClass(aufgabe.Prioritaet)">@aufgabe.Prioritaet</span>
+                </div>
+
+                <span class="detail-label">Erstellt von</span>
+                <div class="detail-value">@(aufgabe.ErstelltVonBenutzer?.VollstaendigerName ?? "Nicht verfügbar")</div>
+
+                @if (aufgabe.MitErsteller.Any())
+                {
+                    <span class="detail-label">Weitere Manager</span>
+                    <div class="detail-value">
+                        @string.Join(", ", aufgabe.MitErsteller.Select(m => m.VollstaendigerName))
+                    </div>
+                }
+
+                <span class="detail-label">Zugewiesener Mitarbeiter</span>
+                <div class="detail-value">@zugewieseneMitarbeiter</div>
+
+                <span class="detail-label">Kunde</span>
+                <div class="detail-value">@(aufgabe.Kunde?.Name ?? "Kein Kunde")</div>
+
+                <span class="detail-label">Erstellt am</span>
+                <div class="detail-value">@aufgabe.Erstellungsdatum.ToString("dd.MM.yyyy HH:mm")</div>
+
+                <span class="detail-label">Fälligkeitsdatum</span>
+                <div class="detail-value">@(aufgabe.Faelligkeitsdatum?.ToString("dd.MM.yyyy") ?? "Nicht gesetzt")</div>
+
+                <span class="detail-label">Status</span>
+
+                @if (kannStatusAendern)
+                {
+                    <form asp-action="Status" method="post" class="mb-2">
+                        <input type="hidden" name="AufgabeId" value="@aufgabe.AufgabeId" />
+                        <input type="hidden" name="Titel" value="@aufgabe.Titel" />
+                        <div class="input-group">
+                            <select name="Status" class="form-select" asp-items="ViewBag.StatusOptionen"></select>
+                            <button type="submit" class="btn btn-primary">Speichern</button>
+                        </div>
+                    </form>
+                }
+                else
+                {
+                    <div class="detail-value">
+                        <span class="@StatusBadgeClass(aufgabe.Status?.ToString())">@aufgabe.Status</span>
+                    </div>
+                }
+            </aside>
+
+            <aside class="ztm-card">
+                <h3 class="h5 mb-3">Zeiterfassung</h3>
+
+                @if (!istArchiviert && Model.HasInterruptedTracking)
+                {
+                    <div class="alert alert-warning py-2">
+                        Unterbrochene Zeiterfassung gefunden (@Model.InterruptedTaskTitle)
+                        @if (Model.InterruptedAt.HasValue)
+                        {
+                            <span> · @Model.InterruptedAt.Value.ToString("dd.MM.yyyy HH:mm")</span>
+                        }
+                    </div>
+
+                    <div class="d-flex gap-2 flex-wrap mb-3">
+                        @if (Model.InterruptedTrackingId.HasValue)
+                        {
+                            <form asp-controller="Zeiterfassungen" asp-action="ResumeInterrupted" method="post" class="m-0">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="zeiterfassungId" value="@Model.InterruptedTrackingId.Value" />
+                                <button type="submit" class="btn btn-outline-warning btn-sm">Unterbrochene fortsetzen</button>
+                            </form>
+                        }
+
+                        <form asp-controller="Zeiterfassungen" asp-action="Start" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="aufgabeId" value="@aufgabe.AufgabeId" />
+                            <input type="hidden" name="discardInterrupted" value="true" />
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">Neue starten</button>
+                        </form>
+                    </div>
+                }
+
+                @if (ownActiveTracking != null)
+                {
+                    var swNow = DateTime.Now;
+                    var swRenderUtc = DateTime.UtcNow;
+                    var swBrutto = (int)(swNow - ownActiveTracking.Startzeit).TotalSeconds;
+                    int swNettoSek;
+                    if (ownActiveTracking.IstPausiert && ownActiveTracking.PauseStartzeit.HasValue)
+                    {
+                        var swPauseAktuell = (int)(swNow - ownActiveTracking.PauseStartzeit.Value).TotalSeconds;
+                        swNettoSek = Math.Max(0, swBrutto - ownActiveTracking.PauseGesamtSekunden - swPauseAktuell);
+                    }
+                    else
+                    {
+                        swNettoSek = Math.Max(0, swBrutto - ownActiveTracking.PauseGesamtSekunden);
+                    }
+                    var swH = swNettoSek / 3600;
+                    var swM = (swNettoSek % 3600) / 60;
+                    var swS = swNettoSek % 60;
+                    <div class="timeline-meta mb-1">
+                        Start: <strong>@ownActiveTracking.Startzeit.ToString("dd.MM.yyyy HH:mm")</strong>
+                    </div>
+                    <div class="mb-3">
+                        <span class="detail-label">Laufzeit</span>
+                        <strong id="running-stopwatch"
+                                class="fs-5"
+                                data-netto-sek="@swNettoSek"
+                                data-render-utc="@swRenderUtc.ToString("O")"
+                                data-paused="@(ownActiveTracking.IstPausiert ? "true" : "false")">@($"{swH:00}:{swM:00}:{swS:00}")</strong>
+                    </div>
+
+                }
+
+                @{
+                    var istErledigt = string.Equals(aufgabe.Status, ZeitmanagementTool.Models.Aufgabe.StatusErledigt, StringComparison.OrdinalIgnoreCase);
+                    var startBlockiert = Model.HasActiveTrackingOnTask || istErledigt;
+                }
+
+                @if (!istArchiviert && Model.CanTrackTime)
+                {
+                    <div class="d-flex gap-2 flex-wrap">
+                        <form asp-controller="Zeiterfassungen" asp-action="Start" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="aufgabeId" value="@aufgabe.AufgabeId" />
+                            <button type="submit" class="btn btn-success" @(startBlockiert ? "disabled" : null)>Start</button>
+                        </form>
+
+                        <form asp-controller="Zeiterfassungen" asp-action="Pause" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="aufgabeId" value="@aufgabe.AufgabeId" />
+                            <button type="submit" class="btn btn-warning" @(!Model.HasActiveTrackingOnTask ? "disabled" : null)>
+                                @(Model.IsActiveTrackingPaused ? "Fortsetzen" : "Unterbrechen")
+                            </button>
+                        </form>
+
+                        <form asp-controller="Zeiterfassungen" asp-action="Stop" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="aufgabeId" value="@aufgabe.AufgabeId" />
+                            <button type="submit" class="btn btn-danger" @(!Model.HasActiveTrackingOnTask ? "disabled" : null)>Stop</button>
+                        </form>
+                    </div>
+                    @if (istErledigt)
+                    {
+                        <p class="text-muted fst-italic mt-2 mb-0">
+                            Für erledigte Aufgaben kann keine Zeiterfassung gestartet werden.
+                        </p>
+                    }
+                }
+                else
+                {
+                    <p class="text-muted fst-italic">
+                        @(istArchiviert
+                            ? "Für archivierte Aufgaben kann keine neue Zeiterfassung gestartet werden."
+                            : "Du darfst für diese Aufgabe keine Zeiterfassung starten.")
+                    </p>
+                }
+            </aside>
+        </div>
+    </div>
+</div>
+
+<div id="tracking-confirm-modal" class="confirm-modal-backdrop" aria-hidden="true">
+    <div class="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="tracking-confirm-title">
+        <div class="confirm-modal-header">
+            <h5 id="tracking-confirm-title" class="m-0">Zeiten überschreiben?</h5>
+        </div>
+        <div class="confirm-modal-body">
+            <p class="mb-3">Die Zeiten werden im Tagesbericht aktualisiert. Bitte bestätigen:</p>
+            <div class="confirm-line"><strong>Aufgabe:</strong> <span id="confirm-task-title">-</span></div>
+            <div class="confirm-line"><strong>Bisher:</strong> <span id="confirm-old-values">-</span></div>
+            <div class="confirm-line"><strong>Neu:</strong> <span id="confirm-new-values">-</span></div>
+        </div>
+        <div class="confirm-modal-footer d-flex gap-2 justify-content-end">
+            <button type="button" id="confirm-cancel-btn" class="btn btn-secondary">Abbrechen</button>
+            <button type="button" id="confirm-accept-btn" class="btn btn-primary">Zeiten überschreiben</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+
+    <script>
+        document.addEventListener("click", function (event) {
+            var trigger = event.target.closest(".js-comment-edit-toggle");
+            if (!trigger) {
+                return;
+            }
+
+            var targetId = trigger.getAttribute("data-target");
+            if (!targetId) {
+                return;
+            }
+
+            var form = document.getElementById(targetId);
+            if (!form) {
+                return;
+            }
+
+            form.classList.toggle("d-none");
+        });
+
+        document.addEventListener("submit", function (event) {
+            var form = event.target;
+            if (!(form instanceof HTMLFormElement) || !form.classList.contains("js-tracking-update-form")) {
+                return;
+            }
+
+            if (form.dataset.confirmedSubmit === "true") {
+                form.dataset.confirmedSubmit = "false";
+                return;
+            }
+
+            event.preventDefault();
+
+            var taskTitle = form.getAttribute("data-task-title") || "Aufgabe";
+            var oldStart = form.getAttribute("data-old-start") || "-";
+            var oldEnd = form.getAttribute("data-old-end") || "-";
+            var oldPause = form.getAttribute("data-old-pause") || "0";
+
+            var newStart = form.querySelector("input[name='startZeit']")?.value || "-";
+            var newEnd = form.querySelector("input[name='endZeit']")?.value || "-";
+            var newPause = form.querySelector("input[name='pauseGesamtMinuten']")?.value || "0";
+
+            var modal = document.getElementById("tracking-confirm-modal");
+            var taskNode = document.getElementById("confirm-task-title");
+            var oldNode = document.getElementById("confirm-old-values");
+            var newNode = document.getElementById("confirm-new-values");
+            var cancelBtn = document.getElementById("confirm-cancel-btn");
+            var acceptBtn = document.getElementById("confirm-accept-btn");
+
+            if (!modal || !taskNode || !oldNode || !newNode || !cancelBtn || !acceptBtn) {
+                return;
+            }
+
+            taskNode.textContent = taskTitle;
+            oldNode.textContent = oldStart + " - " + oldEnd + " | Unterbrechung: " + oldPause + " min";
+            newNode.textContent = newStart + " - " + newEnd + " | Unterbrechung: " + newPause + " min";
+
+            modal.classList.add("is-open");
+            modal.setAttribute("aria-hidden", "false");
+
+            var closeModal = function () {
+                modal.classList.remove("is-open");
+                modal.setAttribute("aria-hidden", "true");
+            };
+
+            var onCancel = function () {
+                closeModal();
+                cancelBtn.removeEventListener("click", onCancel);
+                acceptBtn.removeEventListener("click", onAccept);
+            };
+
+            var onAccept = function () {
+                closeModal();
+                cancelBtn.removeEventListener("click", onCancel);
+                acceptBtn.removeEventListener("click", onAccept);
+                form.dataset.confirmedSubmit = "true";
+                form.requestSubmit();
+            };
+
+            cancelBtn.addEventListener("click", onCancel);
+            acceptBtn.addEventListener("click", onAccept);
+        });
+
+        document.addEventListener("click", function (event) {
+            var trigger = event.target.closest(".js-tracking-edit-toggle");
+            if (!trigger) {
+                return;
+            }
+
+            var targetId = trigger.getAttribute("data-target");
+            if (!targetId) {
+                return;
+            }
+
+            var form = document.getElementById(targetId);
+            if (!form) {
+                return;
+            }
+
+            form.classList.toggle("d-none");
+        });
+
+        (function () {
+            const stopwatch = document.getElementById("running-stopwatch");
+            if (!stopwatch) return;
+
+            const isPaused = stopwatch.getAttribute("data-paused") === "true";
+            if (isPaused) return;
+
+            const nettoSek = parseInt(stopwatch.getAttribute("data-netto-sek"), 10);
+            const renderMs = new Date(stopwatch.getAttribute("data-render-utc")).getTime();
+
+            function pad(v) { return v.toString().padStart(2, "0"); }
+
+            function tick() {
+                const elapsed = Math.max(0, Math.floor((Date.now() - renderMs) / 1000));
+                const total = nettoSek + elapsed;
+                const h = Math.floor(total / 3600);
+                const m = Math.floor((total % 3600) / 60);
+                const s = total % 60;
+                stopwatch.textContent = `${pad(h)}:${pad(m)}:${pad(s)}`;
+            }
+
+            tick();
+            window.setInterval(tick, 1000);
+        })();
+    </script>
+}
