@@ -72,7 +72,7 @@ namespace ZeitmanagementTool.Controllers
                 AufgabeId = aufgabe.AufgabeId,
                 BenutzerId = currentUserId,
                 Inhalt = model.Inhalt.Trim(),
-                Erstellungsdatum = DateTime.UtcNow
+                Erstellungsdatum = DateTime.Now
             };
 
             _context.Kommentare.Add(kommentar);
@@ -98,7 +98,8 @@ namespace ZeitmanagementTool.Controllers
                     EreignisSchluessel = $"comment-{kommentar.KommentarId}"
                 });
 
-                kommentarMessage += " Ersteller und Administratoren wurden benachrichtigt.";
+                // Gleiche Sprache wie die Checkbox "Manager benachrichtigen".
+                kommentarMessage += " Die verantwortlichen Manager wurden benachrichtigt.";
             }
             else if (!IsEmployeeOnly())
             {
@@ -347,6 +348,13 @@ namespace ZeitmanagementTool.Controllers
         // Prüft, ob der aktuelle Benutzer berechtigt ist, einen Kommentar zu bearbeiten oder zu löschen (Manager/Admin oder der Autor des Kommentars, der gleichzeitig zugewiesener Mitarbeiter der Aufgabe ist)
         private bool CanManageComment(Kommentar kommentar)
         {
+            // Systemgenerierte Verlaufseinträge (Statuswechsel, Zeitkorrekturen) sind für
+            // niemanden bearbeit- oder löschbar – der Verlauf bleibt revisionssicher.
+            if (Kommentar.IstSystemInhalt(kommentar.Inhalt))
+            {
+                return false;
+            }
+
             if (IsManagerOrAdmin())
             {
                 return true;

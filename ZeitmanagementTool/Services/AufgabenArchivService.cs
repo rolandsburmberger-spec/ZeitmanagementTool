@@ -77,7 +77,7 @@ namespace ZeitmanagementTool.Services
             {
                 var pauseSek = (int)Math.Max(0, (now - tracking.PauseStartzeit.Value).TotalSeconds);
                 tracking.PauseGesamtSekunden += pauseSek;
-                tracking.PauseGesamtMinuten = tracking.PauseGesamtSekunden / 60;
+                tracking.PauseGesamtMinuten = (int)Math.Round(tracking.PauseGesamtSekunden / 60.0);
             }
 
             if (!tracking.Endzeit.HasValue)

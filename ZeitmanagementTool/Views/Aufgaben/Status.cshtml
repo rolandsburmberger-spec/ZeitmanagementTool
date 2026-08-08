@@ -1,28 +1,41 @@
-﻿@model ZeitmanagementTool.ViewModels.Aufgaben.AufgabeStatusUpdateViewModel
+@model ZeitmanagementTool.ViewModels.Aufgaben.AufgabeStatusUpdateViewModel
 
 @{
     ViewData["Title"] = "Status ändern";
 }
 
-<div class="page-header"><h1>Status ändern</h1></div>
+<div class="page-header">
+    <h1>Status ändern</h1>
+    <a asp-action="Details" asp-route-id="@Model.AufgabeId" class="btn btn-secondary btn-sm">Zurück zur Aufgabe</a>
+</div>
 
-<p><strong>Aufgabe:</strong> @Model.Titel</p>
+<div class="ztm-card" style="max-width: 560px;">
+    <span class="detail-label">Aufgabe</span>
+    <div class="detail-value fw-medium">@Model.Titel</div>
 
-<form asp-action="Status" method="post">
-    <input type="hidden" asp-for="AufgabeId" />
-    <input type="hidden" asp-for="Titel" />
+    <span class="detail-label">Aktueller Status</span>
+    <div class="detail-value">@Model.Status</div>
 
-    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <form asp-action="Status" method="post">
+        <input type="hidden" asp-for="AufgabeId" />
+        <input type="hidden" asp-for="Titel" />
 
-    <div class="mb-3">
-        <label asp-for="Status" class="form-label"></label>
-        <select asp-for="Status" class="form-select" asp-items="ViewBag.StatusOptionen"></select>
-        <span asp-validation-for="Status" class="text-danger"></span>
-    </div>
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
-    <button type="submit" class="btn btn-primary">Status speichern</button>
-    <a asp-action="Details" asp-route-id="@Model.AufgabeId" class="btn btn-secondary">Abbrechen</a>
-</form>
+        <div class="mb-3">
+            <label class="form-label" for="Status">Status ändern auf</label>
+            <select name="Status" id="Status" class="form-select" asp-items="ViewBag.StatusOptionen">
+                <option value="" selected>– Status ändern auf … –</option>
+            </select>
+            <span asp-validation-for="Status" class="text-danger"></span>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary" data-saving-text="Speichert…">Status speichern</button>
+            <a asp-action="Details" asp-route-id="@Model.AufgabeId" class="btn btn-secondary">Abbrechen</a>
+        </div>
+    </form>
+</div>
 
 @section Scripts {
     @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }

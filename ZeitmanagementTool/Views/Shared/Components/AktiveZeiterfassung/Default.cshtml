@@ -1,4 +1,4 @@
-@model ZeitmanagementTool.ViewModels.AktiveZeiterfassungViewModel
+﻿@model ZeitmanagementTool.ViewModels.AktiveZeiterfassungViewModel
 @functions {
     static string FmtSek(int s)
     {
@@ -43,7 +43,7 @@
         <div id="overlay-timer" class="tracking-overlay-timer">@FmtSek(Model.NettoSekunden)</div>
         @if (Model.IstPausiert)
         {
-            <div class="tracking-overlay-pause-info">&#9888; Unterbrochen seit <span id="overlay-pause-timer">@FmtSek(Model.PauseSekunden)</span></div>
+            <div class="tracking-overlay-pause-info">&#9888; Pause seit <span id="overlay-pause-timer">@FmtSek(Model.PauseSekunden)</span></div>
         }
         else if (Model.IstUnterbrochen)
         {
@@ -58,7 +58,7 @@
                 <input type="hidden" name="aufgabeId" value="@Model.AufgabeId" />
                 <input type="hidden" name="returnUrl" value="@currentUrl" />
                 <button type="submit" class="btn @(Model.IstPausiert ? "btn-success" : "btn-warning") tracking-overlay-btn w-100">
-                    @(Model.IstPausiert ? "Fortsetzen" : "Unterbrechen")
+                    @(Model.IstPausiert ? "Fortsetzen" : "Pause")
                 </button>
             </form>
             <form method="post" action="@Url.Action("Stop", "Zeiterfassungen")" class="m-0 flex-fill">

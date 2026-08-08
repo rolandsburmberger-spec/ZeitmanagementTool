@@ -61,8 +61,9 @@ namespace ZeitmanagementTool.Controllers
                     Zeitfenster = z.Endzeit.HasValue
                         ? $"{z.Startzeit:HH:mm} - {z.Endzeit:HH:mm}"
                         : $"{z.Startzeit:HH:mm} - läuft",
-                    Pause = $"{z.PauseGesamtMinuten} min",
+                    Pause = FormatMinutes(z.PauseGesamtMinuten),
                     Netto = FormatMinutes(z.NettoMinuten),
+                    NettoMinuten = z.NettoMinuten,
                     IstAktiv = z.IstAktiv,
                     IstPausiert = z.IstPausiert
                 })
@@ -243,11 +244,13 @@ namespace ZeitmanagementTool.Controllers
                 return RedirectToAction("Details", "Aufgaben", new { id = interruptedEntry.AufgabeId });
             }
 
+            var abgezogeneMinuten = 0;
             if (interruptedEntry.UnterbrochenAm.HasValue)
             {
                 var unterbrSek = (int)Math.Max(0, (DateTime.Now - interruptedEntry.UnterbrochenAm.Value).TotalSeconds);
                 interruptedEntry.PauseGesamtSekunden += unterbrSek;
-                interruptedEntry.PauseGesamtMinuten = interruptedEntry.PauseGesamtSekunden / 60;
+                interruptedEntry.PauseGesamtMinuten = (int)Math.Round(interruptedEntry.PauseGesamtSekunden / 60.0);
+                abgezogeneMinuten = (int)Math.Round(unterbrSek / 60.0);
             }
 
             interruptedEntry.IstUnterbrochen = false;
@@ -259,7 +262,8 @@ namespace ZeitmanagementTool.Controllers
 
             await _context.SaveChangesAsync();
 
-            TempData["TrackingMessage"] = "Unterbrochene Zeiterfassung wurde fortgesetzt.";
+            // Konkrete Zahl nennen, damit klar ist, welche der beiden Fortsetzen-Optionen gegriffen hat.
+            TempData["TrackingMessage"] = $"Zeiterfassung fortgesetzt – die Unterbrechung ({FormatMinutes(abgezogeneMinuten)}) wurde als Pause abgezogen.";
             return RedirectToLocal(returnUrl, "Details", "Aufgaben", new { id = interruptedEntry.AufgabeId });
         }
 
@@ -313,7 +317,7 @@ namespace ZeitmanagementTool.Controllers
 
             await _context.SaveChangesAsync();
 
-            TempData["TrackingMessage"] = "Zeiterfassung normal fortgesetzt (Unterbrechung nicht abgezogen).";
+            TempData["TrackingMessage"] = "Zeiterfassung normal fortgesetzt – die Unterbrechungszeit zählt als Arbeitszeit.";
             return RedirectToLocal(returnUrl, "Details", "Aufgaben", new { id = entry.AufgabeId });
         }
 
@@ -389,7 +393,7 @@ namespace ZeitmanagementTool.Controllers
                 {
                     var pauseSek = (int)Math.Max(0, (DateTime.Now - entry.PauseStartzeit.Value).TotalSeconds);
                     entry.PauseGesamtSekunden += pauseSek;
-                    entry.PauseGesamtMinuten = entry.PauseGesamtSekunden / 60;
+                    entry.PauseGesamtMinuten = (int)Math.Round(entry.PauseGesamtSekunden / 60.0);
                 }
 
                 entry.IstPausiert = false;
@@ -447,7 +451,15 @@ namespace ZeitmanagementTool.Controllers
             {
                 var pauseSek = (int)Math.Max(0, (now - entry.PauseStartzeit.Value).TotalSeconds);
                 entry.PauseGesamtSekunden += pauseSek;
-                entry.PauseGesamtMinuten = entry.PauseGesamtSekunden / 60;
+                entry.PauseGesamtMinuten = (int)Math.Round(entry.PauseGesamtSekunden / 60.0);
+            }
+
+            // Eine noch offene Unterbrechung wird beim Stop als Pause verbucht statt verworfen.
+            if (entry.IstUnterbrochen && entry.UnterbrochenAm.HasValue)
+            {
+                var unterbrSek = (int)Math.Max(0, (now - entry.UnterbrochenAm.Value).TotalSeconds);
+                entry.PauseGesamtSekunden += unterbrSek;
+                entry.PauseGesamtMinuten = (int)Math.Round(entry.PauseGesamtSekunden / 60.0);
             }
 
             // Auch Buchungen unter einer Minute werden gespeichert (Tagesbericht rundet auf 1 Minute auf),
@@ -466,9 +478,11 @@ namespace ZeitmanagementTool.Controllers
 
             await _context.SaveChangesAsync();
 
+            // Gebuchte Dauer mitteilen, damit der Nutzer das Ergebnis nicht suchen muss.
+            var gebuchteMinuten = Math.Max(1, (int)Math.Round(nettoSek / 60.0));
             TempData["TrackingMessage"] = nettoSek < 60
                 ? "Zeiterfassung gestoppt – Buchung unter 1 Minute wurde auf 1 Minute aufgerundet."
-                : "Zeiterfassung gestoppt.";
+                : $"Zeiterfassung gestoppt – {FormatMinutes(gebuchteMinuten)} gebucht und in den Tagesbericht übernommen.";
             return RedirectToLocal(returnUrl, "Details", "Aufgaben", new { id = aufgabeId });
         }
 
@@ -521,7 +535,8 @@ namespace ZeitmanagementTool.Controllers
                 AufgabeId = zeiterfassung.AufgabeId,
                 Startzeit = zeiterfassung.Startzeit,
                 Endzeit = zeiterfassung.Endzeit,
-                PauseGesamtMinuten = zeiterfassung.PauseGesamtMinuten
+                PauseGesamtMinuten = zeiterfassung.PauseGesamtMinuten,
+                AufgabeTitel = zeiterfassung.Aufgabe?.Titel ?? string.Empty
             };
 
             return View(model);
@@ -598,9 +613,15 @@ namespace ZeitmanagementTool.Controllers
                 }
             }
 
+            var altStart = zeiterfassung.Startzeit;
+            var altEnde = zeiterfassung.Endzeit;
+            var altPause = zeiterfassung.PauseGesamtMinuten;
+
             zeiterfassung.Startzeit = newStart;
             zeiterfassung.Endzeit = newEnd;
             zeiterfassung.PauseGesamtMinuten = pauseGesamtMinuten;
+            // Sekunden mitführen – sie sind die Rechenbasis für Netto- und Tagesbericht-Dauern.
+            zeiterfassung.PauseGesamtSekunden = pauseGesamtMinuten * 60;
             zeiterfassung.IstAktiv = shouldBeActive;
             zeiterfassung.IstUnterbrochen = false;
             zeiterfassung.UnterbrochenAm = null;
@@ -617,6 +638,7 @@ namespace ZeitmanagementTool.Controllers
 
             zeiterfassung.UpdatedAt = DateTime.UtcNow;
 
+            ProtokolliereZeitkorrektur(zeiterfassung, altStart, altEnde, altPause);
             await SyncTagesberichtEntryFromTrackingAsync(zeiterfassung);
             await _context.SaveChangesAsync();
 
@@ -709,9 +731,15 @@ namespace ZeitmanagementTool.Controllers
                 }
             }
 
+            var altStart = zeiterfassung.Startzeit;
+            var altEnde = zeiterfassung.Endzeit;
+            var altPause = zeiterfassung.PauseGesamtMinuten;
+
             zeiterfassung.Startzeit = model.Startzeit;
             zeiterfassung.Endzeit = model.Endzeit;
             zeiterfassung.PauseGesamtMinuten = model.PauseGesamtMinuten;
+            // Sekunden mitführen – sie sind die Rechenbasis für Netto- und Tagesbericht-Dauern.
+            zeiterfassung.PauseGesamtSekunden = model.PauseGesamtMinuten * 60;
             zeiterfassung.IstAktiv = shouldBeActive;
             zeiterfassung.IstPausiert = zeiterfassung.IstAktiv && zeiterfassung.IstPausiert;
             if (!zeiterfassung.IstAktiv || !zeiterfassung.IstPausiert)
@@ -722,10 +750,36 @@ namespace ZeitmanagementTool.Controllers
             zeiterfassung.UnterbrochenAm = null;
             zeiterfassung.UpdatedAt = DateTime.UtcNow;
 
+            ProtokolliereZeitkorrektur(zeiterfassung, altStart, altEnde, altPause);
             await SyncTagesberichtEntryFromTrackingAsync(zeiterfassung);
 
             await _context.SaveChangesAsync();
+            TempData["TrackingMessage"] = "Zeiterfassung aktualisiert.";
             return RedirectToAction("Details", "Aufgaben", new { id = zeiterfassung.AufgabeId });
+        }
+
+        // Hält Änderungen an gebuchten Zeiten als schreibgeschützten Verlaufseintrag fest
+        // (wer, wann, alt → neu), damit Zeitkorrekturen nachvollziehbar bleiben.
+        private void ProtokolliereZeitkorrektur(Zeiterfassung zeiterfassung, DateTime altStart, DateTime? altEnde, int altPause)
+        {
+            var unveraendert = altStart == zeiterfassung.Startzeit
+                && altEnde == zeiterfassung.Endzeit
+                && altPause == zeiterfassung.PauseGesamtMinuten;
+            if (unveraendert)
+            {
+                return;
+            }
+
+            static string Beschreibe(DateTime start, DateTime? ende, int pause) =>
+                $"{start:dd.MM.yyyy HH:mm}–{ende?.ToString("HH:mm") ?? "läuft"} (Pause {pause} Min.)";
+
+            _context.Kommentare.Add(new Kommentar
+            {
+                AufgabeId = zeiterfassung.AufgabeId,
+                BenutzerId = _userManager.GetUserId(User) ?? string.Empty,
+                Inhalt = $"Zeitkorrektur: {Beschreibe(altStart, altEnde, altPause)} → {Beschreibe(zeiterfassung.Startzeit, zeiterfassung.Endzeit, zeiterfassung.PauseGesamtMinuten)}",
+                Erstellungsdatum = DateTime.Now
+            });
         }
 
         // Löschbestätigungsansicht für eine Zeiterfassung.
@@ -801,14 +855,19 @@ namespace ZeitmanagementTool.Controllers
             var coreEnd = user?.KernzeitEnde ?? new TimeSpan(16, 30, 0);
             var pause = Math.Max(30, user?.StandardPauseMinuten ?? 30);
 
+            // Wie beim Öffnen über den Kalender gilt: An Nicht-Arbeitstagen laut Arbeitsprofil
+            // (z. B. Samstag bei Mo-Fr) gibt es keine Sollzeit und keine vorbelegten Arbeitszeiten.
+            // Erfasste Zeiten werden trotzdem gebucht, aber nichts wird "eingefordert".
+            var istArbeitstag = IstArbeitstagLautProfil(user, date);
+
             report = new Tagesbericht
             {
                 Datum = date,
                 Tagesstatus = Tagesbericht.StatusArbeitstag,
-                SollArbeitszeitMinuten = 480,
-                Startzeit = coreStart,
-                Endzeit = coreEnd,
-                PauseMinuten = pause,
+                SollArbeitszeitMinuten = istArbeitstag ? 480 : 0,
+                Startzeit = istArbeitstag ? coreStart : TimeSpan.Zero,
+                Endzeit = istArbeitstag ? coreEnd : TimeSpan.Zero,
+                PauseMinuten = istArbeitstag ? pause : 0,
                 UserId = userId,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
@@ -817,6 +876,32 @@ namespace ZeitmanagementTool.Controllers
             _context.Tagesberichte.Add(report);
             await _context.SaveChangesAsync();
             return report;
+        }
+
+        // Ermittelt, ob das Datum laut Arbeitsprofil ein Arbeitstag ist.
+        // Ohne gepflegtes Profil gilt aus Sicherheitsgründen Montag bis Freitag.
+        private static bool IstArbeitstagLautProfil(ApplicationUser? user, DateTime date)
+        {
+            var hatProfil = user != null
+                && (user.ArbeitetMontag || user.ArbeitetDienstag || user.ArbeitetMittwoch
+                    || user.ArbeitetDonnerstag || user.ArbeitetFreitag || user.ArbeitetSamstag || user.ArbeitetSonntag);
+
+            if (!hatProfil)
+            {
+                return date.DayOfWeek != DayOfWeek.Saturday && date.DayOfWeek != DayOfWeek.Sunday;
+            }
+
+            return date.DayOfWeek switch
+            {
+                DayOfWeek.Monday => user!.ArbeitetMontag,
+                DayOfWeek.Tuesday => user!.ArbeitetDienstag,
+                DayOfWeek.Wednesday => user!.ArbeitetMittwoch,
+                DayOfWeek.Thursday => user!.ArbeitetDonnerstag,
+                DayOfWeek.Friday => user!.ArbeitetFreitag,
+                DayOfWeek.Saturday => user!.ArbeitetSamstag,
+                DayOfWeek.Sunday => user!.ArbeitetSonntag,
+                _ => false
+            };
         }
 
         // Schließt eine unterbrochene Zeiterfassung fachlich sauber ab und synchronisiert sie in den Tagesbericht.
@@ -886,8 +971,10 @@ namespace ZeitmanagementTool.Controllers
             var existing = await _context.TagesberichtEintraege
                 .FirstOrDefaultAsync(e => e.TagesberichtId == tracking.TagesberichtId && e.Titel.StartsWith(markerPrefix));
 
-            // Mindestens 1 Minute buchen, damit auch Kurz-Erfassungen im Tagesbericht sichtbar sind.
-            var duration = Math.Max(1, (int)Math.Round((tracking.Endzeit.Value - tracking.Startzeit).TotalMinutes) - tracking.PauseGesamtMinuten);
+            // Sekundengenau rechnen (Pausen unter einer Minute gingen sonst verloren);
+            // mindestens 1 Minute buchen, damit auch Kurz-Erfassungen im Tagesbericht sichtbar sind.
+            var duration = Math.Max(1, (int)Math.Round(
+                ((tracking.Endzeit.Value - tracking.Startzeit).TotalSeconds - Math.Max(0, tracking.PauseGesamtSekunden)) / 60.0));
 
             if (existing == null)
             {
@@ -1027,12 +1114,11 @@ namespace ZeitmanagementTool.Controllers
         }
 
         // Formatiert Minutenwerte für die UI als HH:mm.
+        // Einheitliches Dauerformat: unter einer Stunde "12 Min.", sonst "7:58 Std."
         private static string FormatMinutes(int minutes)
         {
             var safeMinutes = Math.Max(0, minutes);
-            var hours = safeMinutes / 60;
-            var mins = safeMinutes % 60;
-            return $"{hours:00}:{mins:00}";
+            return safeMinutes < 60 ? $"{safeMinutes} Min." : $"{safeMinutes / 60}:{safeMinutes % 60:00} Std.";
         }
 
         // Leitet zur returnUrl zurück, wenn sie lokal und gültig ist, sonst zur Fallback-Action.

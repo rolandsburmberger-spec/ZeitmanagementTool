@@ -690,14 +690,22 @@ namespace ZeitmanagementTool.Data
                     return existing.Id;
                 }
 
+                // Heutiger Tag kann ein Wochenende sein: dann kein Soll und keine vorbelegten Zeiten.
+                var istArbeitstag = today.DayOfWeek switch
+                {
+                    DayOfWeek.Saturday => user.ArbeitetSamstag,
+                    DayOfWeek.Sunday => user.ArbeitetSonntag,
+                    _ => true
+                };
+
                 var report = new Tagesbericht
                 {
                     Datum = today,
                     Tagesstatus = Tagesbericht.StatusArbeitstag,
-                    Startzeit = user.KernzeitStart,
-                    Endzeit = user.KernzeitEnde,
-                    PauseMinuten = Math.Max(30, user.StandardPauseMinuten),
-                    SollArbeitszeitMinuten = 480,
+                    Startzeit = istArbeitstag ? user.KernzeitStart : TimeSpan.Zero,
+                    Endzeit = istArbeitstag ? user.KernzeitEnde : TimeSpan.Zero,
+                    PauseMinuten = istArbeitstag ? Math.Max(30, user.StandardPauseMinuten) : 0,
+                    SollArbeitszeitMinuten = istArbeitstag ? 480 : 0,
                     UserId = user.Id,
                     CreatedAt = DateTime.UtcNow,
                     UpdatedAt = DateTime.UtcNow
@@ -1042,7 +1050,7 @@ namespace ZeitmanagementTool.Data
                         AufgabeId = task.AufgabeId,
                         BenutzerId = author.Id,
                         Inhalt = seed.Text,
-                        Erstellungsdatum = DateTime.UtcNow.AddMinutes(-10)
+                        Erstellungsdatum = DateTime.Now.AddMinutes(-10)
                     });
                 }
             }

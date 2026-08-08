@@ -44,18 +44,23 @@ namespace ZeitmanagementTool.Models
         {
             get
             {
-                var end = Endzeit ?? DateTime.UtcNow;
-                var total = (int)Math.Max(0, Math.Round((end - Startzeit).TotalMinutes));
-                var pause = Math.Max(0, PauseGesamtMinuten);
+                // Sekundengenau rechnen: Pausen unter einer Minute (z. B. 45s) gingen sonst
+                // durch die Minuten-Rundung verloren. Startzeit ist Lokalzeit, daher DateTime.Now.
+                // Bei Unterbrechung zählt die Zeit seit UnterbrochenAm nicht als Arbeitszeit.
+                var end = Endzeit
+                          ?? (IstUnterbrochen && UnterbrochenAm.HasValue ? UnterbrochenAm.Value : DateTime.Now);
 
+                var pauseSekunden = (double)Math.Max(0, PauseGesamtSekunden);
                 if (IstPausiert && PauseStartzeit.HasValue)
                 {
-                    pause += (int)Math.Max(0, Math.Round((DateTime.UtcNow - PauseStartzeit.Value).TotalMinutes));
+                    pauseSekunden += Math.Max(0, (DateTime.Now - PauseStartzeit.Value).TotalSeconds);
                 }
 
+                var nettoSekunden = Math.Max(0, (end - Startzeit).TotalSeconds - pauseSekunden);
+                var minuten = (int)Math.Round(nettoSekunden / 60.0);
+
                 // Abgeschlossene Erfassungen zählen mindestens 1 Minute (analog zur Tagesbericht-Buchung).
-                var minimum = Endzeit.HasValue ? 1 : 0;
-                return Math.Max(minimum, total - pause);
+                return Endzeit.HasValue ? Math.Max(1, minuten) : minuten;
             }
         }
     }

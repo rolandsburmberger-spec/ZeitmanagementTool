@@ -1,4 +1,4 @@
-@model ZeitmanagementTool.ViewModels.Tagesberichte.TagesberichtEintragFormViewModel
+﻿@model ZeitmanagementTool.ViewModels.Tagesberichte.TagesberichtEintragFormViewModel
 @using ZeitmanagementTool.ViewModels.Tagesberichte
 
 @{
@@ -38,7 +38,7 @@
                     <optgroup label="@group.CustomerName" data-customer-id="@group.CustomerId">
                         @foreach (var task in group.Tasks)
                         {
-                            <option value="@task.TaskId" data-customer-id="@group.CustomerId">@task.TaskTitle (@task.CreatedAt.ToString("dd.MM.yyyy"))</option>
+                            <option value="@task.TaskId" data-customer-id="@group.CustomerId">@task.TaskTitle</option>
                         }
                     </optgroup>
                 }
@@ -135,6 +135,22 @@
                 kundeSelect.addEventListener("change", function () {
                     applyKundeFilter(kundeSelect);
                 });
+
+                // Aufgabe zuerst gewaehlt? Dann den passenden Kunden automatisch setzen,
+                // statt die Aufgabenauswahl still zu verwerfen.
+                var syncTargetId = kundeSelect.getAttribute("data-task-select");
+                var syncAufgabeSelect = syncTargetId ? document.getElementById(syncTargetId) : null;
+                if (syncAufgabeSelect) {
+                    syncAufgabeSelect.addEventListener("change", function () {
+                        var option = syncAufgabeSelect.options[syncAufgabeSelect.selectedIndex];
+                        var customerId = option ? option.getAttribute("data-customer-id") : null;
+                        if (customerId && kundeSelect.value !== customerId) {
+                            kundeSelect.value = customerId;
+                            applyKundeFilter(kundeSelect);
+                            syncAufgabeSelect.value = option.value;
+                        }
+                    });
+                }
             });
         })();
 

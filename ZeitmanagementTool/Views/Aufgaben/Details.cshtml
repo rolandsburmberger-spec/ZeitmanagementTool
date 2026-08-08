@@ -1,4 +1,4 @@
-@model ZeitmanagementTool.ViewModels.Aufgaben.AufgabeDetailsViewModel
+﻿@model ZeitmanagementTool.ViewModels.Aufgaben.AufgabeDetailsViewModel
 @using ZeitmanagementTool.Constants
 @using Microsoft.AspNetCore.Mvc.Rendering
 
@@ -97,20 +97,6 @@
                     <div class="alert alert-success py-2">@kommentarMessage</div>
                 }
 
-                @if (TempData["TrackingError"] is string trackingError)
-                {
-                    var linkAufgabeId = TempData["TrackingErrorLinkAufgabeId"] as int?;
-                    var linkAufgabeTitel = TempData["TrackingErrorLinkAufgabeTitel"] as string;
-                    <div class="alert alert-danger py-2">
-                        @trackingError
-                        @if (linkAufgabeId.HasValue && !string.IsNullOrWhiteSpace(linkAufgabeTitel))
-                        {
-                            <a asp-controller="Aufgaben" asp-action="Details" asp-route-id="@linkAufgabeId.Value"
-                               class="alert-link ms-1">Zur laufenden Aufgabe wechseln.</a>
-                        }
-                    </div>
-                }
-
                 @if (kannKommentarErstellen)
                 {
                     <form asp-controller="Kommentare" asp-action="Create" method="post" class="mb-3">
@@ -130,7 +116,7 @@
                 }
                 else
                 {
-                    <p class="text-muted fst-italic mb-3">Du kannst Kommentare nur zu dir zugewiesenen Aufgaben erstellen.</p>
+                    <p class="text-muted fst-italic mb-3">Kommentare sind nur bei Ihnen zugewiesenen Aufgaben möglich.</p>
                 }
 
                 @{
@@ -183,7 +169,7 @@
                                         <div>
                                             <div><strong>@tracking.BenutzerName</strong> · @tracking.Startzeit.ToString("dd.MM.yyyy")</div>
                                             <div class="timeline-meta">
-                                                @tracking.Startzeit.ToString("HH:mm") - @(tracking.Endzeit?.ToString("HH:mm") ?? "läuft") · Unterbrechung: @FormatMinuten(tracking.PauseGesamtMinuten) · Netto: @FormatMinuten(tracking.NettoMinuten)
+                                                @tracking.Startzeit.ToString("HH:mm") - @(tracking.Endzeit?.ToString("HH:mm") ?? "läuft") · Pause: @FormatMinuten(tracking.PauseGesamtMinuten) · Netto: @FormatMinuten(tracking.NettoMinuten)
                                                 @if (tracking.IstAktiv)
                                                 {
                                                     <span class="badge bg-success ms-2">@(tracking.IstPausiert ? "Pausiert" : "Läuft")</span>
@@ -288,7 +274,9 @@
                             else if (item.Type == "comment" && item.CommentItem != null)
                             {
                                 var kommentar = item.CommentItem;
-                                var canManageThisComment = !istArchiviert && (Model.CanManageComments
+                                // Systemeinträge (Statuswechsel, Zeitkorrekturen) sind schreibgeschützt.
+                                var istSystemKommentar = ZeitmanagementTool.Models.Kommentar.IstSystemInhalt(kommentar.Inhalt);
+                                var canManageThisComment = !istSystemKommentar && !istArchiviert && (Model.CanManageComments
                                     || (kommentar.AutorId == Model.CurrentUserId && (
                                         aufgabe.ZugewiesenerBenutzerId == Model.CurrentUserId
                                         || (aufgabe.ZugewieseneBenutzer?.Any(u => u.Id == Model.CurrentUserId) ?? false))));
@@ -296,7 +284,13 @@
                                 <article class="timeline-item">
                                     <div class="d-flex justify-content-between align-items-start gap-2">
                                         <div>
-                                            <div><strong>@kommentar.AutorName</strong> · @kommentar.Erstellungsdatum.ToString("dd.MM.yyyy HH:mm")</div>
+                                            <div>
+                                                <strong>@kommentar.AutorName</strong> · @kommentar.Erstellungsdatum.ToString("dd.MM.yyyy HH:mm")
+                                                @if (istSystemKommentar)
+                                                {
+                                                    <span class="badge bg-light text-secondary border ms-1" title="Automatisch erzeugter Verlaufseintrag – nicht bearbeitbar">System</span>
+                                                }
+                                            </div>
                                             <p class="comment-text mb-0 mt-1">@kommentar.Inhalt</p>
                                         </div>
 
@@ -376,28 +370,47 @@
                 <div class="detail-value">@(aufgabe.Faelligkeitsdatum?.ToString("dd.MM.yyyy") ?? "Nicht gesetzt")</div>
 
                 <span class="detail-label">Status</span>
+                <div class="detail-value">
+                    <span class="@StatusBadgeClass(aufgabe.Status?.ToString())">@aufgabe.Status</span>
+                </div>
 
-                @if (kannStatusAendern)
+                @if (kannStatusAendern && statusOptionen.Any())
                 {
                     <form asp-action="Status" method="post" class="mb-2">
                         <input type="hidden" name="AufgabeId" value="@aufgabe.AufgabeId" />
                         <input type="hidden" name="Titel" value="@aufgabe.Titel" />
                         <div class="input-group">
-                            <select name="Status" class="form-select" asp-items="ViewBag.StatusOptionen"></select>
+                            <select name="Status" class="form-select" asp-items="ViewBag.StatusOptionen">
+                                <option value="" selected>– Status ändern auf … –</option>
+                            </select>
                             <button type="submit" class="btn btn-primary">Speichern</button>
                         </div>
                     </form>
                 }
-                else
+                else if (kannStatusAendern)
                 {
-                    <div class="detail-value">
-                        <span class="@StatusBadgeClass(aufgabe.Status?.ToString())">@aufgabe.Status</span>
-                    </div>
+                    <div class="text-muted small mb-2">Für diesen Status ist keine Änderung durch Sie möglich.</div>
                 }
             </aside>
 
             <aside class="ztm-card" id="zeiterfassung-karte" data-aufgabe-id="@aufgabe.AufgabeId">
                 <h3 class="h5 mb-3">Zeiterfassung</h3>
+
+                @* Zeiterfassungs-Fehler direkt bei den Zeiterfassungs-Buttons anzeigen,
+                   nicht im Verlauf auf der anderen Seite. *@
+                @if (TempData["TrackingError"] is string trackingError)
+                {
+                    var linkAufgabeId = TempData["TrackingErrorLinkAufgabeId"] as int?;
+                    var linkAufgabeTitel = TempData["TrackingErrorLinkAufgabeTitel"] as string;
+                    <div class="alert alert-danger py-2">
+                        @trackingError
+                        @if (linkAufgabeId.HasValue && !string.IsNullOrWhiteSpace(linkAufgabeTitel))
+                        {
+                            <a asp-controller="Aufgaben" asp-action="Details" asp-route-id="@linkAufgabeId.Value"
+                               class="alert-link ms-1">Zur laufenden Aufgabe wechseln.</a>
+                        }
+                    </div>
+                }
 
                 @if (!istArchiviert && Model.HasInterruptedTracking)
                 {
@@ -478,7 +491,7 @@
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="aufgabeId" value="@aufgabe.AufgabeId" />
                             <button type="submit" class="btn btn-warning" @(!Model.HasActiveTrackingOnTask ? "disabled" : null)>
-                                @(Model.IsActiveTrackingPaused ? "Fortsetzen" : "Unterbrechen")
+                                @(Model.IsActiveTrackingPaused ? "Fortsetzen" : "Pause")
                             </button>
                         </form>
 

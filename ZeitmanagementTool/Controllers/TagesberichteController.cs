@@ -396,9 +396,14 @@ namespace ZeitmanagementTool.Controllers
             {
                 ModelState.AddModelError(nameof(model.PauseMinuten), "Pause darf nicht negativ sein.");
             }
-            else if (model.PauseMinuten < 30)
+            else
             {
-                ModelState.AddModelError(nameof(model.PauseMinuten), "Pause muss mindestens 30 Minuten betragen.");
+                var mindestPause = MindestPauseMinuten(model.Startzeit, model.Endzeit);
+                if (model.PauseMinuten < mindestPause)
+                {
+                    ModelState.AddModelError(nameof(model.PauseMinuten),
+                        $"Bei dieser Arbeitszeit sind mindestens {mindestPause} Minuten Pause erforderlich (Arbeitszeitgesetz).");
+                }
             }
 
             if (!ModelState.IsValid)
@@ -508,10 +513,14 @@ namespace ZeitmanagementTool.Controllers
                 ViewData["PauseError"] = "Pause darf nicht negativ sein.";
                 hasValidationErrors = true;
             }
-            else if (pauseMinuten < 30)
+            else
             {
-                ViewData["PauseError"] = "Pause muss mindestens 30 Minuten betragen.";
-                hasValidationErrors = true;
+                var mindestPause = MindestPauseMinuten(startzeit, endzeit);
+                if (pauseMinuten < mindestPause)
+                {
+                    ViewData["PauseError"] = $"Bei dieser Arbeitszeit sind mindestens {mindestPause} Minuten Pause erforderlich (Arbeitszeitgesetz).";
+                    hasValidationErrors = true;
+                }
             }
 
             if (pauseMinuten > 720)
@@ -548,6 +557,7 @@ namespace ZeitmanagementTool.Controllers
             bericht.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
+            TempData["TagesberichtMessage"] = "Zeitdaten gespeichert.";
             return RedirectToAction(nameof(Details), new { id, taskSort });
         }
 
@@ -594,6 +604,7 @@ namespace ZeitmanagementTool.Controllers
             _context.Tagesberichte.Remove(bericht);
             await _context.SaveChangesAsync();
 
+            TempData["TagesberichtIndexMessage"] = $"Tagesbericht vom {bericht.Datum:dd.MM.yyyy} wurde gelöscht.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -692,6 +703,7 @@ namespace ZeitmanagementTool.Controllers
             bericht.UpdatedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();
 
+            TempData["TagesberichtMessage"] = $"Eintrag gespeichert ({FormatMinutes(eintrag.DauerMinuten)}).";
             return RedirectToAction(nameof(Details), new { id = bericht.Id, taskSort });
         }
 
@@ -860,6 +872,7 @@ namespace ZeitmanagementTool.Controllers
             bericht.UpdatedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();
 
+            TempData["TagesberichtMessage"] = $"Eintrag gespeichert ({FormatMinutes(entry.DauerMinuten)}).";
             return RedirectToAction(nameof(Details), new { id = bericht.Id, taskSort });
         }
 
@@ -887,6 +900,7 @@ namespace ZeitmanagementTool.Controllers
                 RemoveSavedMarkerEntries(bericht);
                 bericht.UpdatedAt = DateTime.UtcNow;
                 await _context.SaveChangesAsync();
+                TempData["TagesberichtMessage"] = "Eintrag gelöscht.";
             }
 
             return RedirectToAction(nameof(Details), new { id = tagesberichtId, taskSort });
@@ -1003,9 +1017,20 @@ namespace ZeitmanagementTool.Controllers
                 .OrderBy(c => c.Name)
                 .ToListAsync();
 
-            var tasks = await _context.Aufgaben
-                .Where(a => a.KundeId != null && !a.IsArchived)
-                .ToListAsync();
+            // Mitarbeiter sehen und buchen nur ihre eigenen Aufgaben – konsistent zur
+            // Autorisierung der Aufgaben-Detailseite (dort gilt: fremde Aufgabe = Zugriff verweigert).
+            var tasksQuery = _context.Aufgaben
+                .Where(a => a.KundeId != null && !a.IsArchived);
+
+            if (IsEmployeeOnly())
+            {
+                var currentUserId = _userManager.GetUserId(User);
+                tasksQuery = tasksQuery.Where(a =>
+                    a.ZugewiesenerBenutzerId == currentUserId
+                    || a.ZugewieseneBenutzer.Any(u => u.Id == currentUserId));
+            }
+
+            var tasks = await tasksQuery.ToListAsync();
 
             var grouped = customers
                 .Select(customer =>
@@ -1073,7 +1098,9 @@ namespace ZeitmanagementTool.Controllers
                 return;
             }
 
-            if (bericht.Startzeit.HasValue && bericht.Endzeit.HasValue)
+            // Fenster-Prüfung nur, wenn tatsächlich ein Arbeitszeitfenster gesetzt ist.
+            // An freien Tagen (00:00–00:00) würde sonst jeder Eintrag abgelehnt.
+            if (bericht.Startzeit.HasValue && bericht.Endzeit.HasValue && bericht.Endzeit.Value > bericht.Startzeit.Value)
             {
                 var arbeitsStart = bericht.Startzeit.Value;
                 var arbeitsEnde = bericht.Endzeit.Value;
@@ -1552,7 +1579,10 @@ namespace ZeitmanagementTool.Controllers
         private TagesberichtIndexRowViewModel ToIndexRow(Tagesbericht bericht)
         {
             var workedMinutes = CalculateWorkedMinutes(bericht);
-            var restMinutes = bericht.SollArbeitszeitMinuten - workedMinutes;
+            // Gleiche Formel wie "Fehlende Buchungen" in der Detailansicht (eine Wahrheit)
+            // und nie negativ – Mehrarbeit ist keine "fehlende" Zeit.
+            var restMinutes = Math.Max(0,
+                CalculateWorkedMinutesFromTimeData(bericht) - CalculateBookedMinutesWithoutGeneratedBooking(bericht));
 
             return new TagesberichtIndexRowViewModel
             {
@@ -1580,10 +1610,14 @@ namespace ZeitmanagementTool.Controllers
                     // Lesbares Label statt technischem Wochenschlüssel ("2026-W32").
                     var montag = ISOWeek.ToDateTime(g.Key.Jahr, g.Key.Woche, DayOfWeek.Monday);
                     var sonntag = montag.AddDays(6);
+                    var istMinuten = g.Sum(CalculateWorkedMinutes);
+                    var sollMinuten = g.Sum(r => r.SollArbeitszeitMinuten);
                     return new ZeitsummenZeileViewModel
                     {
                         Label = $"KW {g.Key.Woche} ({montag:dd.MM.} – {sonntag:dd.MM.yyyy})",
-                        Stunden = FormatMinutes(g.Sum(CalculateWorkedMinutes)),
+                        Stunden = FormatMinutes(istMinuten),
+                        Soll = FormatMinutes(sollMinuten),
+                        Saldo = FormatSaldo(istMinuten - sollMinuten),
                         BerichteAnzahl = g.Count()
                     };
                 })
@@ -1593,17 +1627,33 @@ namespace ZeitmanagementTool.Controllers
         // Erstellt Monats-Summen für die Berichtsauswertung. Die Gruppierung erfolgt über Jahr und Monat des Berichtdatums.
         private static IReadOnlyList<ZeitsummenZeileViewModel> BuildMonthSums(IEnumerable<Tagesbericht> reports)
         {
-            return reports
+            var gruppen = reports
                 .GroupBy(r => new DateTime(r.Datum.Year, r.Datum.Month, 1))
-                .OrderByDescending(g => g.Key)
-                .Select(g => new ZeitsummenZeileViewModel
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            // Alle Monate seit Beginn des Berichtszeitraums anzeigen – auch solche ohne
+            // Berichte, damit Lücken sichtbar sind statt still zu fehlen.
+            var vonMonat = new DateTime(ReportingStartDate.Year, ReportingStartDate.Month, 1);
+            var bisMonat = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+
+            var zeilen = new List<ZeitsummenZeileViewModel>();
+            for (var monat = bisMonat; monat >= vonMonat; monat = monat.AddMonths(-1))
+            {
+                var monatsBerichte = gruppen.TryGetValue(monat, out var liste) ? liste : [];
+                var istMinuten = monatsBerichte.Sum(CalculateWorkedMinutes);
+                var sollMinuten = monatsBerichte.Sum(r => r.SollArbeitszeitMinuten);
+                zeilen.Add(new ZeitsummenZeileViewModel
                 {
                     // Lesbares Label statt technischem Monatsschlüssel ("2026-08").
-                    Label = g.Key.ToString("MMMM yyyy", new CultureInfo("de-DE")),
-                    Stunden = FormatMinutes(g.Sum(CalculateWorkedMinutes)),
-                    BerichteAnzahl = g.Count()
-                })
-                .ToList();
+                    Label = monat.ToString("MMMM yyyy", new CultureInfo("de-DE")),
+                    Stunden = FormatMinutes(istMinuten),
+                    Soll = FormatMinutes(sollMinuten),
+                    Saldo = FormatSaldo(istMinuten - sollMinuten),
+                    BerichteAnzahl = monatsBerichte.Count
+                });
+            }
+
+            return zeilen;
         }
 
         // Für die Übersicht wird die gearbeitete Zeit aus den Berichtseinträgen berechnet. Diese Methode dient als fachliche Kapselung und kann bei geänderter Berechnungslogik zentral angepasst werden.
@@ -1650,6 +1700,35 @@ namespace ZeitmanagementTool.Controllers
         }
 
         // Formatiert Minutenwerte für die UI als HH:mm inklusive Vorzeichen bei negativen Differenzen.
+        // Gesetzliche Mindestpause (ArbZG § 4): erst ab mehr als 6 Stunden Arbeitszeit 30 Min.,
+        // ab mehr als 9 Stunden 45 Min. Kürzere Tage brauchen keine Pflichtpause.
+        private static int MindestPauseMinuten(TimeSpan? startzeit, TimeSpan? endzeit)
+        {
+            if (!startzeit.HasValue || !endzeit.HasValue || endzeit.Value <= startzeit.Value)
+            {
+                return 0;
+            }
+
+            var bruttoStunden = (endzeit.Value - startzeit.Value).TotalHours;
+            if (bruttoStunden > 9)
+            {
+                return 45;
+            }
+
+            return bruttoStunden > 6 ? 30 : 0;
+        }
+
+        // Saldo mit Vorzeichen: Mehrarbeit als "+", Minderzeit als "-".
+        private static string FormatSaldo(int minutes)
+        {
+            if (minutes == 0)
+            {
+                return "±0 Min.";
+            }
+
+            return minutes > 0 ? $"+{FormatMinutes(minutes)}" : FormatMinutes(minutes);
+        }
+
         // Einheitliches Dauerformat: unter einer Stunde "12 Min.", sonst "7:58 Std."
         // (Uhrzeiten bleiben HH:mm, damit Dauern nicht wie Uhrzeiten gelesen werden.)
         private static string FormatMinutes(int minutes)
@@ -1684,7 +1763,11 @@ namespace ZeitmanagementTool.Controllers
                 return lastManualEntryEnd.Value;
             }
 
-            var defaultStartTime = bericht.Startzeit ?? new TimeSpan(8, 0, 0);
+            // Ohne gesetztes Arbeitszeitfenster (z. B. Wochenende mit 00:00–00:00) mit 08:00
+            // vorbelegen, damit der erste Eintrag nicht garantiert in einen Validierungsfehler läuft.
+            var defaultStartTime = bericht.Startzeit.HasValue && bericht.Startzeit.Value > TimeSpan.Zero
+                ? bericht.Startzeit.Value
+                : new TimeSpan(8, 0, 0);
             return bericht.Datum.Date.Add(defaultStartTime);
         }
 

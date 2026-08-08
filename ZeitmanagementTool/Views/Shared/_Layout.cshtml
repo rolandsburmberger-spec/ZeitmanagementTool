@@ -21,9 +21,13 @@
                 </button>
                 <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
                     <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Dashboard</a>
-                        </li>
+                        @* Für Employees zeigt "/" nur das Aufgaben-Board – der Dashboard-Punkt wäre ein Duplikat von "Aufgaben". *@
+                        @if (User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Manager) || !(User.Identity?.IsAuthenticated ?? false))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Dashboard</a>
+                            </li>
+                        }
                         @if (User.Identity?.IsAuthenticated ?? false)
                         {
                             <li class="nav-item dropdown d-flex align-items-center">

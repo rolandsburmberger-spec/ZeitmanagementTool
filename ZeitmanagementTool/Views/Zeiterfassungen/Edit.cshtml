@@ -4,12 +4,23 @@
     ViewData["Title"] = "Zeiterfassung bearbeiten";
 }
 
-<div class="page-header"><h1>Zeiterfassung bearbeiten</h1></div>
+<div class="page-header">
+    <div>
+        <h1>Zeiterfassung bearbeiten</h1>
+        @if (!string.IsNullOrWhiteSpace(Model.AufgabeTitel))
+        {
+            <div class="text-muted">@Model.AufgabeTitel · @Model.Startzeit.ToString("dddd, dd.MM.yyyy")</div>
+        }
+    </div>
+    <a asp-controller="Aufgaben" asp-action="Details" asp-route-id="@Model.AufgabeId" class="btn btn-secondary btn-sm">Zur Aufgabe</a>
+</div>
 
+<div class="ztm-card" style="max-width: 560px;">
 <form asp-action="Edit" method="post" id="editZeiterfassungForm">
     @Html.AntiForgeryToken()
     <input type="hidden" asp-for="ZeiterfassungId" />
     <input type="hidden" asp-for="AufgabeId" />
+    <input type="hidden" asp-for="AufgabeTitel" />
     <input type="hidden" name="konflikteBestaetigt" id="konflikteBestaetigt" value="false" />
 
     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
@@ -32,9 +43,12 @@
         <span asp-validation-for="PauseGesamtMinuten" class="text-danger"></span>
     </div>
 
-    <button type="submit" class="btn btn-primary">Speichern</button>
-    <a asp-controller="Aufgaben" asp-action="Details" asp-route-id="@Model.AufgabeId" class="btn btn-secondary">Zurück</a>
+    <div class="d-flex gap-2 mt-3">
+        <button type="submit" class="btn btn-primary" data-saving-text="Speichert…">Speichern</button>
+        <a asp-controller="Aufgaben" asp-action="Details" asp-route-id="@Model.AufgabeId" class="btn btn-secondary">Abbrechen</a>
+    </div>
 </form>
+</div>
 
 <div id="konfliktDialog" class="modal fade" tabindex="-1" role="dialog" aria-modal="true">
     <div class="modal-dialog modal-lg" role="document">

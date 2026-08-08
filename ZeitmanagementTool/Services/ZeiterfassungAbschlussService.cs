@@ -51,7 +51,15 @@ public class ZeiterfassungAbschlussService
         {
             var pauseSek = (int)Math.Max(0, (now - entry.PauseStartzeit.Value).TotalSeconds);
             entry.PauseGesamtSekunden += pauseSek;
-            entry.PauseGesamtMinuten = entry.PauseGesamtSekunden / 60;
+            entry.PauseGesamtMinuten = (int)Math.Round(entry.PauseGesamtSekunden / 60.0);
+        }
+
+        // Eine noch offene Unterbrechung wird beim Stop als Pause verbucht statt verworfen.
+        if (entry.IstUnterbrochen && entry.UnterbrochenAm.HasValue)
+        {
+            var unterbrSek = (int)Math.Max(0, (now - entry.UnterbrochenAm.Value).TotalSeconds);
+            entry.PauseGesamtSekunden += unterbrSek;
+            entry.PauseGesamtMinuten = (int)Math.Round(entry.PauseGesamtSekunden / 60.0);
         }
 
         // Auch Kurz-Erfassungen unter 60s behalten – der Tagesbericht rundet auf 1 Minute auf.
@@ -103,8 +111,10 @@ public class ZeiterfassungAbschlussService
         var existing = await _context.TagesberichtEintraege
             .FirstOrDefaultAsync(e => e.TagesberichtId == tracking.TagesberichtId && e.Titel.StartsWith(markerPrefix));
 
-        // Mindestens 1 Minute buchen, damit auch Kurz-Erfassungen im Tagesbericht sichtbar sind.
-        var duration = Math.Max(1, (int)Math.Round((tracking.Endzeit.Value - tracking.Startzeit).TotalMinutes) - tracking.PauseGesamtMinuten);
+        // Sekundengenau rechnen (Pausen unter einer Minute gingen sonst verloren);
+        // mindestens 1 Minute buchen, damit auch Kurz-Erfassungen im Tagesbericht sichtbar sind.
+        var duration = Math.Max(1, (int)Math.Round(
+            ((tracking.Endzeit.Value - tracking.Startzeit).TotalSeconds - Math.Max(0, tracking.PauseGesamtSekunden)) / 60.0));
 
         if (existing == null)
         {

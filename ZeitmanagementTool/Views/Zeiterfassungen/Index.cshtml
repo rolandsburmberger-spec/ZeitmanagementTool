@@ -1,10 +1,12 @@
-﻿@model IReadOnlyList<ZeitmanagementTool.ViewModels.Zeiterfassungen.ZeiterfassungIndexItemViewModel>
+@model IReadOnlyList<ZeitmanagementTool.ViewModels.Zeiterfassungen.ZeiterfassungIndexItemViewModel>
 
 @{
-    ViewData["Title"] = "Zeiterfassungen";
+    ViewData["Title"] = "Zeiterfassung";
+    var summeMinuten = Model.Sum(i => i.NettoMinuten);
+    var summeText = summeMinuten < 60 ? $"{summeMinuten} Min." : $"{summeMinuten / 60}:{summeMinuten % 60:00} Std.";
 }
 
-<div class="page-header"><h1>Zeiterfassungen</h1></div>
+<div class="page-header"><h1>Zeiterfassung</h1></div>
 
 @if (ViewData["AktiverFilter"] is string aktiverFilter)
 {
@@ -14,54 +16,61 @@
     </div>
 }
 
-<table class="table">
-    <thead>
-        <tr>
-            <th>Datum</th>
-            <th>Aufgabe</th>
-            <th>Benutzer</th>
-            <th>Zeit</th>
-            <th>Pause</th>
-            <th>Netto</th>
-            <th>Status</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-        @if (!Model.Any())
-        {
+<div class="text-muted small mb-2">
+    @Model.Count @(Model.Count == 1 ? "Eintrag" : "Einträge") · Nettozeit gesamt: <strong>@summeText</strong>
+</div>
+
+<div class="table-responsive">
+    <table class="table ztm-table ztm-table-stack mb-0">
+        <thead>
             <tr>
-                <td colspan="8" class="text-muted">Keine Zeiterfassungen vorhanden.</td>
+                <th>Datum</th>
+                <th>Aufgabe</th>
+                <th>Benutzer</th>
+                <th>Zeit</th>
+                <th>Pause</th>
+                <th>Netto</th>
+                <th>Status</th>
+                <th></th>
             </tr>
-        }
-        else
-        {
-            @foreach (var item in Model)
+        </thead>
+        <tbody>
+            @if (!Model.Any())
             {
                 <tr>
-                    <td>@item.Datum</td>
-                    <td>@item.AufgabeTitel</td>
-                    <td>@item.BenutzerName</td>
-                    <td>@item.Zeitfenster</td>
-                    <td>@item.Pause</td>
-                    <td>@item.Netto h</td>
-                    <td>
-                        @if (item.IstAktiv)
-                        {
-                            <span class="badge bg-success">@(item.IstPausiert ? "Pausiert" : "Läuft")</span>
-                        }
-                        else
-                        {
-                            <span class="badge bg-secondary">Beendet</span>
-                        }
-                    </td>
-                    <td>
-                        <a asp-action="Details" asp-route-id="@item.ZeiterfassungId" class="btn btn-sm btn-outline-primary">Details</a>
-                        <a asp-action="Edit" asp-route-id="@item.ZeiterfassungId" class="btn btn-sm btn-outline-secondary">Bearbeiten</a>
-                    </td>
+                    <td colspan="8" class="text-muted fst-italic py-4 text-center">Keine Zeiterfassungen vorhanden.</td>
                 </tr>
             }
-        }
-    </tbody>
-</table>
-
+            else
+            {
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td data-label="Datum">@item.Datum</td>
+                        <td class="fw-medium" data-label="Aufgabe">@item.AufgabeTitel</td>
+                        <td data-label="Benutzer">@item.BenutzerName</td>
+                        <td data-label="Zeit">@item.Zeitfenster</td>
+                        <td data-label="Pause">@item.Pause</td>
+                        <td data-label="Netto">@item.Netto</td>
+                        <td data-label="Status">
+                            @if (item.IstAktiv)
+                            {
+                                <span class="badge bg-success">@(item.IstPausiert ? "Pausiert" : "Läuft")</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Beendet</span>
+                            }
+                        </td>
+                        <td data-label="">
+                            <div class="d-flex gap-1 flex-nowrap">
+                                <a asp-action="Details" asp-route-id="@item.ZeiterfassungId" class="btn btn-sm btn-outline-primary">Details</a>
+                                <a asp-action="Edit" asp-route-id="@item.ZeiterfassungId" class="btn btn-sm btn-outline-secondary">Bearbeiten</a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>

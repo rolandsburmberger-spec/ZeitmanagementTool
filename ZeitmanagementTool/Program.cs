@@ -150,6 +150,10 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+// Eigene Seite für 404 & Co. statt der nackten Browser-Fehlerseite –
+// mit Navigation, damit der Nutzer nicht in einer Sackgasse landet.
+app.UseStatusCodePagesWithReExecute("/Home/Fehlerstatus", "?code={0}");
+
 // Alle HTTP-Anfragen werden automatisch auf HTTPS umgeleitet, damit die Verbindung sicher ist
 app.UseHttpsRedirection();
 // Statische Dateien (CSS, JS, Bilder) werden direkt aus dem wwwroot-Ordner geliefert

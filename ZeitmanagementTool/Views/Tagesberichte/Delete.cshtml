@@ -1,26 +1,32 @@
-﻿@model ZeitmanagementTool.Models.Tagesbericht
+@model ZeitmanagementTool.Models.Tagesbericht
 
 @{
     ViewData["Title"] = "Tagesbericht löschen";
 }
 
-<div class="page-header"><h1>Tagesbericht löschen</h1></div>
+<div class="page-header">
+    <h1>Tagesbericht löschen</h1>
+    <a asp-action="Index" class="btn btn-secondary btn-sm">Zurück zur Übersicht</a>
+</div>
 
-<p>Soll dieser Tagesbericht wirklich gelöscht werden?</p>
+<div class="ztm-card" style="max-width: 560px;">
+    <div class="alert alert-warning mb-3">
+        Soll dieser Tagesbericht wirklich gelöscht werden?
+        <strong>Alle enthaltenen Einträge werden dabei mitgelöscht.</strong>
+        Das Löschen kann nicht rückgängig gemacht werden.
+    </div>
 
-<dl class="row">
-    <dt class="col-sm-3">Datum</dt>
-    <dd class="col-sm-9">@Model.Datum.ToString("dd.MM.yyyy")</dd>
+    <span class="detail-label">Datum</span>
+    <div class="detail-value fw-medium">@Model.Datum.ToString("dddd, dd.MM.yyyy")</div>
 
-    <dt class="col-sm-3">Titel</dt>
-    <dd class="col-sm-9">@Model.Titel</dd>
+    <span class="detail-label">Mitarbeiter</span>
+    <div class="detail-value">@Model.User?.VollstaendigerName</div>
 
-    <dt class="col-sm-3">Mitarbeiter</dt>
-    <dd class="col-sm-9">@Model.User?.VollstaendigerName</dd>
-</dl>
-
-<form asp-action="Delete" method="post">
-    <input type="hidden" asp-for="Id" />
-    <button type="submit" class="btn btn-danger">Löschen</button>
-    <a asp-action="Index" class="btn btn-secondary">Abbrechen</a>
-</form>
+    <form asp-action="Delete" method="post">
+        <input type="hidden" asp-for="Id" />
+        <div class="d-flex gap-2 mt-3">
+            <button type="submit" class="btn btn-danger">Endgültig löschen</button>
+            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-secondary">Abbrechen</a>
+        </div>
+    </form>
+</div>

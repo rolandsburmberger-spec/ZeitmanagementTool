@@ -1,198 +1,175 @@
-﻿@model ZeitmanagementTool.ViewModels.Aufgaben.AufgabenEmployeeUebersichtViewModel
+@model ZeitmanagementTool.ViewModels.Aufgaben.AufgabenEmployeeUebersichtViewModel
 
 @{
     ViewData["Title"] = "Meine Aufgaben";
+    var suchbegriff = ViewData["Suchbegriff"] as string;
+    var gesamtAnzahl = Model.Gruppen.Sum(g => g.Aufgaben.Count);
 }
 
 <style>
-    .employee-board {
-        background: linear-gradient(160deg, #0b1220, #111827 60%, #1f2937);
-        border: 1px solid rgba(255, 255, 255, 0.35);
-        border-radius: 16px;
-        padding: 1.25rem;
-        color: #f8fafc;
-    }
-
+    /* Board im einheitlichen Light-Design: Spalten nebeneinander statt Vollbreiten-Blöcke. */
     .status-block {
-        border: 1px solid rgba(255, 255, 255, 0.3);
-        border-radius: 12px;
+        border: 1px solid var(--ztm-border);
+        border-radius: var(--ztm-radius);
         padding: 1rem;
-        margin-bottom: 1.25rem;
-        background: rgba(15, 23, 42, 0.55);
+        background: var(--ztm-surface);
+        box-shadow: var(--ztm-shadow-sm);
+        height: 100%;
     }
 
     .status-title {
-        font-size: 1.15rem;
+        font-size: 1rem;
         font-weight: 600;
-        margin-bottom: 0.85rem;
-        color: #e2e8f0;
-    }
-
-    .status-subtitle {
-        font-size: 0.9rem;
-        color: #fbbf24;
-        margin-top: -0.45rem;
-        margin-bottom: 0.75rem;
-    }
-
-    .task-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(260px, 320px));
-        justify-content: start;
-        gap: 0.85rem;
+        margin-bottom: .85rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .5rem;
     }
 
     .task-card {
-        border: 1px solid rgba(255, 255, 255, 0.28);
-        border-radius: 12px;
-        padding: 0.9rem;
-        background: rgba(17, 24, 39, 0.75);
-        min-height: 180px;
+        border: 1px solid var(--ztm-border);
+        border-radius: 10px;
+        padding: .8rem;
+        background: #f8fafc;
         display: flex;
         flex-direction: column;
-        width: 100%;
+        margin-bottom: .75rem;
     }
 
+    .task-card:last-child { margin-bottom: 0; }
+
     .task-card h3 {
-        font-size: 1.05rem;
-        margin-bottom: 0.55rem;
-        color: #f8fafc;
+        font-size: .98rem;
+        font-weight: 600;
+        margin-bottom: .4rem;
     }
 
     .task-desc {
-        color: #cbd5e1;
-        margin-bottom: 0.75rem;
+        color: var(--ztm-text-muted);
+        margin-bottom: .6rem;
         flex-grow: 1;
-        font-size: 0.95rem;
-        line-height: 1.35rem;
+        font-size: .9rem;
+        line-height: 1.35;
         overflow: hidden;
         display: -webkit-box;
-        -webkit-line-clamp: 4;
+        -webkit-line-clamp: 3;
         -webkit-box-orient: vertical;
     }
+
+    .task-due { font-size: .82rem; margin-bottom: .5rem; }
 
     .task-footer {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 0.5rem;
+        gap: .5rem;
     }
 
-    .priority-pill {
-        width: 30px;
-        height: 30px;
-        border-radius: 999px;
-        border: 1px solid #fff;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 700;
-        color: #ffffff;
-        background: rgba(30, 41, 59, 0.9);
-    }
-
-    .priority-pill.priority-1 {
-        background: #b91c1c;
-        border-color: #ef4444;
-    }
-
-    .priority-pill.priority-2 {
-        background: #c2410c;
-        border-color: #fb923c;
-    }
-
-    .priority-pill.priority-3 {
-        background: #166534;
-        border-color: #4ade80;
-    }
-
-    @@media (max-width: 575.98px) {
-        .task-grid {
-            grid-template-columns: minmax(0, 1fr);
-        }
-    }
-
-    .empty-note {
-        color: #94a3b8;
-        margin: 0;
-    }
+    .empty-note { color: var(--ztm-text-muted); margin: 0; font-style: italic; }
 </style>
 
-<div class="employee-board">
-    <h1 class="h3 mb-3">Meine Aufgaben</h1>
+<div class="page-header">
+    <h1>Meine Aufgaben</h1>
+</div>
 
-    <form asp-action="Index" method="get" class="row g-2 align-items-end mb-3">
+<div class="filter-bar">
+    <form asp-action="Index" method="get" class="row g-2 align-items-end">
         <input type="hidden" name="filter" value="@(ViewData["Filter"] as string)" />
         <div class="col-12 col-md-8">
             <label class="form-label">Suche</label>
-            <input type="text" name="suchbegriff" value="@(ViewData["Suchbegriff"] as string)" class="form-control" placeholder="Aufgaben durchsuchen" />
+            <input type="text" name="suchbegriff" value="@suchbegriff" class="form-control" placeholder="Aufgaben durchsuchen" />
         </div>
         <div class="col-12 col-md-2 d-grid">
-            <button type="submit" class="btn btn-outline-light">Suchen</button>
+            <button type="submit" class="btn btn-primary">Suchen</button>
         </div>
         <div class="col-12 col-md-2 d-grid">
-            <a asp-action="Index" asp-route-filter="@(ViewData["Filter"] as string)" class="btn btn-link text-light">Zurücksetzen</a>
+            <a asp-action="Index" asp-route-filter="@(ViewData["Filter"] as string)" class="btn btn-outline-secondary">Zurücksetzen</a>
         </div>
     </form>
-
-    @foreach (var gruppe in Model.Gruppen)
-    {
-        <section class="status-block">
-            <h2 class="status-title">@gruppe.Status</h2>
-            @if (string.Equals(gruppe.Status, ZeitmanagementTool.Models.Aufgabe.StatusFertig, StringComparison.OrdinalIgnoreCase))
-            {
-                <div class="status-subtitle">In Prüfung (Q&amp;A)</div>
-            }
-
-            @if (gruppe.Aufgaben.Count == 0)
-            {
-                <p class="empty-note">Keine Aufgaben in diesem Status.</p>
-            }
-            else
-            {
-                <div class="task-grid">
-                    @foreach (var task in gruppe.Aufgaben)
-                    {
-                        <article class="task-card">
-                            <h3>@task.Titel</h3>
-                            <p class="task-desc">@task.BeschreibungKurz</p>
-                            <div class="task-footer">
-                                <span class="priority-pill @PrioritaetsCssKlasse(task.Prioritaet)" title="Priorität">@PrioritaetsZahl(task.Prioritaet)</span>
-                                <a asp-action="Details" asp-route-id="@task.AufgabeId" class="btn btn-outline-light btn-sm">Öffnen</a>
-                            </div>
-                        </article>
-                    }
-                </div>
-            }
-        </section>
-    }
 </div>
 
-@functions {
-    private static string PrioritaetsZahl(string? prioritaet)
-    {
-        if (string.IsNullOrWhiteSpace(prioritaet))
+@if (gesamtAnzahl == 0 && !string.IsNullOrWhiteSpace(suchbegriff))
+{
+    <div class="alert alert-info">
+        Keine Treffer für „@suchbegriff".
+        <a asp-action="Index" asp-route-filter="@(ViewData["Filter"] as string)" class="alert-link ms-1">Suche zurücksetzen</a>
+    </div>
+}
+else
+{
+    <div class="row g-3 align-items-stretch">
+        @foreach (var gruppe in Model.Gruppen)
         {
-            return "2";
+            <div class="col-12 col-md-6 col-xl-3">
+                <section class="status-block">
+                    <h2 class="status-title">
+                        <span>@gruppe.Status</span>
+                        <span class="badge bg-secondary">@gruppe.Aufgaben.Count</span>
+                    </h2>
+
+                    @if (gruppe.Aufgaben.Count == 0)
+                    {
+                        <p class="empty-note">Keine Aufgaben in diesem Status.</p>
+                    }
+                    else
+                    {
+                        @foreach (var task in gruppe.Aufgaben)
+                        {
+                            var istErledigt = string.Equals(gruppe.Status, ZeitmanagementTool.Models.Aufgabe.StatusErledigt, StringComparison.OrdinalIgnoreCase);
+                            var faelligCss = string.Empty;
+                            int? tageUeberfaellig = null;
+                            if (task.Faelligkeitsdatum.HasValue && !istErledigt)
+                            {
+                                var tage = (task.Faelligkeitsdatum.Value.Date - DateTime.Today).Days;
+                                if (tage < 0)
+                                {
+                                    faelligCss = "deadline-overdue";
+                                    tageUeberfaellig = -tage;
+                                }
+                                else if (tage <= 14)
+                                {
+                                    faelligCss = "deadline-urgent";
+                                }
+                            }
+
+                            <article class="task-card">
+                                <h3>@task.Titel</h3>
+                                <p class="task-desc">@task.BeschreibungKurz</p>
+                                <div class="task-due @faelligCss">
+                                    Fällig: @(task.Faelligkeitsdatum?.ToString("dd.MM.yyyy") ?? "—")
+                                    @if (tageUeberfaellig is int ueberfaellig)
+                                    {
+                                        <span class="badge bg-danger ms-1">@(ueberfaellig == 1 ? "1 Tag überfällig" : $"{ueberfaellig} Tage überfällig")</span>
+                                    }
+                                </div>
+                                <div class="task-footer">
+                                    <span class="@PrioBadgeClass(task.Prioritaet)">@PrioLabel(task.Prioritaet)</span>
+                                    <a asp-action="Details" asp-route-id="@task.AufgabeId" class="btn btn-outline-primary btn-sm">Öffnen</a>
+                                </div>
+                            </article>
+                        }
+                    }
+                </section>
+            </div>
         }
+    </div>
+}
 
-        return prioritaet.Trim().ToLowerInvariant() switch
+@functions {
+    private static string PrioLabel(string? prioritaet) =>
+        (prioritaet ?? string.Empty).Trim().ToLowerInvariant() switch
         {
-            "1" or "hoch" => "1",
-            "mittel" => "2",
-            "3" or "niedrig" => "3",
-            // Falsche oder unbekannte Priorität wird als "2" (mittel) behandelt
-            _ => "2"
+            "1" or "hoch" => "Hoch",
+            "3" or "niedrig" => "Niedrig",
+            _ => "Mittel"
         };
-    }
 
-    private static string PrioritaetsCssKlasse(string? prioritaet)
-    {
-        return PrioritaetsZahl(prioritaet) switch
+    private static string PrioBadgeClass(string? prioritaet) =>
+        (prioritaet ?? string.Empty).Trim().ToLowerInvariant() switch
         {
-            "1" => "priority-1",
-            "3" => "priority-3",
-            _ => "priority-2"
+            "1" or "hoch" => "prio-badge prio-hoch",
+            "3" or "niedrig" => "prio-badge prio-niedrig",
+            _ => "prio-badge prio-mittel"
         };
-    }
 }

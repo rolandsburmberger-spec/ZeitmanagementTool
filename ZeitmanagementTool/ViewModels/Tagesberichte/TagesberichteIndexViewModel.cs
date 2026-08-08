@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace ZeitmanagementTool.ViewModels.Tagesberichte
@@ -77,7 +77,9 @@ namespace ZeitmanagementTool.ViewModels.Tagesberichte
     public class ZeitsummenZeileViewModel
     {
         public string Label { get; init; } = string.Empty;
-        public string Stunden { get; init; } = "00:00";
+        public string Stunden { get; init; } = "0 Min.";
+        public string Soll { get; init; } = "0 Min.";
+        public string Saldo { get; init; } = "0 Min.";
         public int BerichteAnzahl { get; init; }
     }
 }

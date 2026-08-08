@@ -1,3 +1,12 @@
+// Nach einem serverseitigen Validierungsfehler die erste Fehlermeldung in den sichtbaren
+// Bereich scrollen – sonst wirkt ein abgelehnter Submit wie "gespeichert".
+document.addEventListener('DOMContentLoaded', function () {
+    var fehler = document.querySelector('.validation-summary-errors, .field-validation-error, .input-validation-error');
+    if (fehler) {
+        fehler.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+});
+
 // Doppelsubmit-Schutz: Sobald ein Formular tatsächlich abgeschickt wird, werden seine
 // Submit-Buttons gesperrt, damit Mehrfachklicks keine doppelten Anfragen auslösen.
 // Der Timeout stellt sicher, dass der Button-Wert noch mit serialisiert wird und

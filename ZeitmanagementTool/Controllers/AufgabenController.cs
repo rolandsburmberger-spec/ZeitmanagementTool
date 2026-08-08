@@ -876,6 +876,14 @@ namespace ZeitmanagementTool.Controllers
                 return Forbid();
             }
 
+            // Platzhalter "– Status ändern auf … –" ausgewählt gelassen: kein Wechsel.
+            // Wichtig VOR NormalisiereStatus, weil ein leerer Wert sonst zu "Offen" würde.
+            if (string.IsNullOrWhiteSpace(model.Status))
+            {
+                TempData["StatusMessage"] = "Kein neuer Status ausgewählt – der Status bleibt unverändert.";
+                return RedirectToAction(nameof(Details), new { id = aufgabe.AufgabeId });
+            }
+
             aufgabe.Status = Aufgabe.NormalisiereStatus(aufgabe.Status);
             model.Status = Aufgabe.NormalisiereStatus(model.Status);
 
@@ -910,7 +918,7 @@ namespace ZeitmanagementTool.Controllers
                     AufgabeId = aufgabe.AufgabeId,
                     BenutzerId = _userManager.GetUserId(User) ?? string.Empty,
                     Inhalt = $"Status geändert: {oldStatus} → {model.Status}",
-                    Erstellungsdatum = DateTime.UtcNow
+                    Erstellungsdatum = DateTime.Now
                 });
                 TempData["StatusMessage"] = $"Status auf '{model.Status}' geändert.";
             }
@@ -1153,11 +1161,17 @@ namespace ZeitmanagementTool.Controllers
             return $"{text[..maxLength].TrimEnd()}…";
         }
 
+        // Liefert die möglichen ZIEL-Status (ohne den aktuellen Status selbst).
+        // Der aktuelle Status wird in der UI separat als Badge angezeigt.
         private IReadOnlyList<string> GetAllowedStatusOptions(Aufgabe aufgabe)
         {
+            var currentStatus = Aufgabe.NormalisiereStatus(aufgabe.Status);
+
             if (IsManagerOrAdmin())
             {
-                return Aufgabe.GueltigeStatuswerte;
+                return Aufgabe.GueltigeStatuswerte
+                    .Where(s => !string.Equals(s, currentStatus, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
             }
 
             if (!IsEmployeeOnly())
@@ -1165,12 +1179,12 @@ namespace ZeitmanagementTool.Controllers
                 return [];
             }
 
-            var currentStatus = Aufgabe.NormalisiereStatus(aufgabe.Status);
             return currentStatus switch
             {
                 Aufgabe.StatusOffen => [Aufgabe.StatusInBearbeitung],
-                Aufgabe.StatusInBearbeitung => [Aufgabe.StatusInBearbeitung, Aufgabe.StatusFertig],
-                Aufgabe.StatusFertig => [Aufgabe.StatusInBearbeitung, Aufgabe.StatusFertig],
+                // Rückweg auf "Offen" erlaubt, damit ein versehentlicher Wechsel korrigierbar ist.
+                Aufgabe.StatusInBearbeitung => [Aufgabe.StatusOffen, Aufgabe.StatusFertig],
+                Aufgabe.StatusFertig => [Aufgabe.StatusInBearbeitung],
                 _ => []
             };
         }
@@ -1198,7 +1212,8 @@ namespace ZeitmanagementTool.Controllers
             return current switch
             {
                 Aufgabe.StatusOffen => next == Aufgabe.StatusInBearbeitung,
-                Aufgabe.StatusInBearbeitung => next == Aufgabe.StatusFertig,
+                // Rückweg auf "Offen" erlaubt, damit ein versehentlicher Wechsel korrigierbar ist.
+                Aufgabe.StatusInBearbeitung => next == Aufgabe.StatusFertig || next == Aufgabe.StatusOffen,
                 Aufgabe.StatusFertig => next == Aufgabe.StatusInBearbeitung,
                 _ => false
             };

@@ -21,6 +21,11 @@
         <div class="alert alert-success py-2 mb-3">@generateMsg</div>
     }
 
+    @if (TempData["TagesberichtIndexMessage"] is string tagesberichtIndexMessage)
+    {
+        <div class="alert alert-success py-2 mb-3">@tagesberichtIndexMessage</div>
+    }
+
     <div class="tb-tabs mb-4">
         <a asp-action="Index" asp-route-tab="open" class="btn @(Model.ActiveTab == "open" ? "btn-primary" : "btn-outline-secondary")">Offene Tage</a>
         <a asp-action="Index" asp-route-tab="overview" class="btn @(Model.ActiveTab == "overview" ? "btn-primary" : "btn-outline-secondary")">Berichtsliste</a>
@@ -146,18 +151,18 @@
                     <h2 class="h5 mb-3">Wochensummierung</h2>
                     <table class="table tb-table mb-0">
                         <thead>
-                            <tr><th>Woche</th><th>Berichte</th><th>Stunden</th></tr>
+                            <tr><th>Woche</th><th>Berichte</th><th>Ist</th><th>Soll</th><th>Saldo</th></tr>
                         </thead>
                         <tbody>
                             @if (!Model.Wochensummen.Any())
                             {
-                                <tr><td colspan="3" class="tb-muted">Keine Wochensummen verfügbar.</td></tr>
+                                <tr><td colspan="5" class="tb-muted">Keine Wochensummen verfügbar.</td></tr>
                             }
                             else
                             {
                                 @foreach (var row in Model.Wochensummen)
                                 {
-                                    <tr><td>@row.Label</td><td>@row.BerichteAnzahl</td><td>@row.Stunden</td></tr>
+                                    <tr><td>@row.Label</td><td>@row.BerichteAnzahl</td><td>@row.Stunden</td><td>@row.Soll</td><td>@row.Saldo</td></tr>
                                 }
                             }
                         </tbody>
@@ -168,18 +173,18 @@
                     <h2 class="h5 mb-3">Monatssummierung</h2>
                     <table class="table tb-table mb-0">
                         <thead>
-                            <tr><th>Monat</th><th>Berichte</th><th>Stunden</th></tr>
+                            <tr><th>Monat</th><th>Berichte</th><th>Ist</th><th>Soll</th><th>Saldo</th></tr>
                         </thead>
                         <tbody>
                             @if (!Model.Monatssummen.Any())
                             {
-                                <tr><td colspan="3" class="tb-muted">Keine Monatssummen verfügbar.</td></tr>
+                                <tr><td colspan="5" class="tb-muted">Keine Monatssummen verfügbar.</td></tr>
                             }
                             else
                             {
                                 @foreach (var row in Model.Monatssummen)
                                 {
-                                    <tr><td>@row.Label</td><td>@row.BerichteAnzahl</td><td>@row.Stunden</td></tr>
+                                    <tr><td>@row.Label</td><td>@row.BerichteAnzahl</td><td>@row.Stunden</td><td>@row.Soll</td><td>@row.Saldo</td></tr>
                                 }
                             }
                         </tbody>

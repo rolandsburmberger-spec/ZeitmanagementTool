@@ -41,11 +41,18 @@ namespace ZeitmanagementTool.ViewComponents
             // Deshalb berechnen wir die Nettosekunden selbst mit lokaler Zeit, um Zeitzonenversatz zu vermeiden.
             var now = DateTime.Now;
             int nettoSekunden;
-            if (aktive.IstPausiert || aktive.IstUnterbrochen)
+            if (aktive.IstUnterbrochen && aktive.UnterbrochenAm.HasValue)
+            {
+                // Bei Unterbrechung: ab UnterbrochenAm eingefroren – die Unterbrechungszeit
+                // zählt nicht als Arbeitszeit (gleiche Semantik wie bei der manuellen Pause).
+                var brutto = (int)(aktive.UnterbrochenAm.Value - aktive.Startzeit).TotalSeconds;
+                nettoSekunden = Math.Max(0, brutto - aktive.PauseGesamtSekunden);
+            }
+            else if (aktive.IstPausiert)
             {
                 // Bei Pause: ab PauseStartzeit eingefroren – nur bereits gelaufene Zeit zählt.
                 var brutto = (int)(now - aktive.Startzeit).TotalSeconds;
-                var pauseAktuellSek = (aktive.IstPausiert && aktive.PauseStartzeit.HasValue)
+                var pauseAktuellSek = aktive.PauseStartzeit.HasValue
                     ? (int)(now - aktive.PauseStartzeit.Value).TotalSeconds
                     : 0;
                 var pauseGesamtSek = aktive.PauseGesamtSekunden + pauseAktuellSek;

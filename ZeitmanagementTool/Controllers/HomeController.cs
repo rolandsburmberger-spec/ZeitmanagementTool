@@ -156,5 +156,14 @@ namespace ZeitmanagementTool.Controllers
         {
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
+
+        // Eigene Seite für HTTP-Statusfehler (v. a. 404), damit der Nutzer Navigation
+        // und Timer-Widget behält statt auf der Browser-Fehlerseite zu landen.
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult Fehlerstatus(int code)
+        {
+            ViewData["FehlerCode"] = code;
+            return View();
+        }
     }
 }

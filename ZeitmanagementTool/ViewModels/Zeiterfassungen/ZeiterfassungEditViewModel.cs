@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace ZeitmanagementTool.ViewModels.Zeiterfassungen
 {
@@ -14,6 +14,9 @@ namespace ZeitmanagementTool.ViewModels.Zeiterfassungen
 
         [Range(0, 1440, ErrorMessage = "Pause muss zwischen 0 und 1440 Minuten liegen.")]
         public int PauseGesamtMinuten { get; set; }
+
+        // Nur fuer die Kontextanzeige im Formular, wird nicht persistiert.
+        public string AufgabeTitel { get; set; } = string.Empty;
     }
 
     public class ZeiterfassungIndexItemViewModel
@@ -25,6 +28,7 @@ namespace ZeitmanagementTool.ViewModels.Zeiterfassungen
         public string Zeitfenster { get; init; } = string.Empty;
         public string Pause { get; init; } = string.Empty;
         public string Netto { get; init; } = string.Empty;
+        public int NettoMinuten { get; init; }
         public bool IstAktiv { get; init; }
         public bool IstPausiert { get; init; }
     }
