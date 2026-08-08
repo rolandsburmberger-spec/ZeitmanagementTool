@@ -44,6 +44,19 @@ Danach läuft die Anwendung auf <http://localhost:8080>. Beim ersten Start werde
 
 Für alles außer lokalen Demos: Admin-Passwort über die Umgebungsvariable `ADMIN_PASSWORD` bzw. `IdentitySeed__AdminPassword` setzen.
 
+## Kostenloses Demo-Hosting (SQLite-Modus)
+
+Für eine öffentliche Demo ohne eigenen Datenbankserver kann die Anwendung mit SQLite laufen — eine Datei statt MySQL, ein einziger Container, keine laufenden Kosten:
+
+| Umgebungsvariable | Wert |
+|---|---|
+| `Database__Provider` | `sqlite` |
+| `SeedPresentationData` | `true` |
+
+Im SQLite-Modus wird das Schema beim Start direkt aus dem Modell erzeugt (die EF-Migrationen sind MySQL-spezifisch). Auf Gratis-Hostern mit flüchtigem Dateisystem (z. B. Render Free) gehen Änderungen beim Neustart verloren — für eine Vorführinstanz ist das gewollt: Jeder Start beginnt mit frischen, fiktiven Vorführdaten.
+
+**Beispiel Render.com (Free-Tier):** neues „Web Service" aus dem Repo, Runtime „Docker", die beiden Umgebungsvariablen oben setzen — fertig. Die Free-Instanz legt sich nach ca. 15 Minuten Inaktivität schlafen; der erste Aufruf danach dauert dann bis zu einer Minute.
+
 ## Manueller Start (ohne Docker)
 
 1. MySQL 8 bereitstellen und eine leere Datenbank `zeitmanagementdb` anlegen
@@ -65,6 +78,8 @@ Alle Werte lassen sich per Umgebungsvariable überschreiben (ASP.NET-Konvention,
 | `ConnectionStrings__DefaultConnection` | MySQL-Verbindungszeichenfolge |
 | `IdentitySeed__AdminEmail` / `IdentitySeed__AdminPassword` | Zugang des automatisch angelegten Admins |
 | `SeedPresentationData` | `true` = fiktive Vorführdaten beim Start anlegen |
+| `Database__Provider` | `mysql` (Standard) oder `sqlite` (Demo ohne DB-Server) |
+| `ConnectionStrings__SqliteConnection` | SQLite-Datei, Standard `Data Source=zeitmanagement.db` |
 
 Die `appsettings.json` enthält bewusst nur Platzhalter — echte Zugangsdaten gehören in User Secrets, Umgebungsvariablen oder eine `.env` (nicht eingecheckt).
 

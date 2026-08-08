@@ -13,11 +13,24 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddSignalR();
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+// Datenbank-Provider: "mysql" (Standard) für den regulären Betrieb,
+// "sqlite" für Demo-Hosting ohne eigenen Datenbankserver (Konfiguration Database:Provider bzw. Umgebungsvariable Database__Provider)
+var databaseProvider = builder.Configuration.GetValue<string>("Database:Provider") ?? "mysql";
+var useSqlite = databaseProvider.Equals("sqlite", StringComparison.OrdinalIgnoreCase);
 
-// EF Core mit MySQL konfigurieren
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
+{
+    if (useSqlite)
+    {
+        var sqliteConnection = builder.Configuration.GetConnectionString("SqliteConnection") ?? "Data Source=zeitmanagement.db";
+        options.UseSqlite(sqliteConnection);
+    }
+    else
+    {
+        var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+        options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString));
+    }
+});
 
 // Identity inkl. Passwortregeln aktivieren
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
@@ -68,7 +81,15 @@ using (var scope = app.Services.CreateScope())
     // holt den ApplicationDbContext aus dem Dependency-Injection-Container, damit die Migrationen angewendet werden können
     // Praktisch weil so sichergestellt wird, dass die Datenbank immer auf dem neuesten Stand ist, wenn die Anwendung startet (z.B. nach einem Update mit neuen Migrationen)
     var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    await dbContext.Database.MigrateAsync();
+    if (useSqlite)
+    {
+        // Die vorhandenen Migrationen sind MySQL-spezifisch; im SQLite-Demo-Modus wird das Schema direkt aus dem Modell erzeugt.
+        await dbContext.Database.EnsureCreatedAsync();
+    }
+    else
+    {
+        await dbContext.Database.MigrateAsync();
+    }
 }
 
 // Rollen + Standard-Admin sicherstellen

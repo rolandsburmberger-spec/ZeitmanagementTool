@@ -367,3 +367,9 @@ ZeitmanagementTool/zeitmanagementtool-komplett.zip
 .env
 _pruefung/
 
+
+# SQLite-Demodateien
+*.db
+*.db-shm
+*.db-wal
+
