@@ -16,21 +16,9 @@
         </div>
     </div>
 
-    @if (User.IsInRole("Admin"))
+    @if (User.IsInRole("Admin") && TempData["GenerateReportsMessage"] is string generateMsg)
     {
-        <div class="mb-3">
-            @if (TempData["GenerateReportsMessage"] is string generateMsg)
-            {
-                <div class="alert alert-success py-2">@generateMsg</div>
-            }
-            <form asp-action="GenerateMissingReports" method="post" class="d-inline">
-                @Html.AntiForgeryToken()
-                <button type="submit" class="btn btn-sm btn-outline-warning">
-                    Fehlende Tagesberichte erzeugen
-                </button>
-            </form>
-            <span class="tb-muted ms-2 small">Erzeugt fehlende Tagesberichte für alle aktiven Benutzer (ab März 2026 bis gestern).</span>
-        </div>
+        <div class="alert alert-success py-2 mb-3">@generateMsg</div>
     }
 
     <div class="tb-tabs mb-4">
@@ -169,7 +157,7 @@
                             {
                                 @foreach (var row in Model.Wochensummen)
                                 {
-                                    <tr><td>@row.Label</td><td>@row.BerichteAnzahl</td><td>@row.Stunden h</td></tr>
+                                    <tr><td>@row.Label</td><td>@row.BerichteAnzahl</td><td>@row.Stunden</td></tr>
                                 }
                             }
                         </tbody>
@@ -191,7 +179,7 @@
                             {
                                 @foreach (var row in Model.Monatssummen)
                                 {
-                                    <tr><td>@row.Label</td><td>@row.BerichteAnzahl</td><td>@row.Stunden h</td></tr>
+                                    <tr><td>@row.Label</td><td>@row.BerichteAnzahl</td><td>@row.Stunden</td></tr>
                                 }
                             }
                         </tbody>
@@ -261,7 +249,7 @@
                                     <th>Tag</th>
                                     <th>Zeit</th>
                                     <th>Pause</th>
-                                    <th>Rest</th>
+                                    <th title="Noch nicht gebuchte Arbeitszeit">Fehlend</th>
                                     <th>Stunden</th>
                                     <th>Status</th>
                                     @if (Model.ShowUserColumn)
@@ -286,7 +274,7 @@
                                             <td>@item.Zeit</td>
                                             <td>@item.Pause</td>
                                             <td>@item.Rest</td>
-                                            <td>@item.Stunden h</td>
+                                            <td>@item.Stunden</td>
                                             <td>@item.Status</td>
                                             @if (Model.ShowUserColumn)
                                             {
@@ -303,4 +291,17 @@
             </section>
         </div>
     </div>
+
+    @if (User.IsInRole("Admin"))
+    {
+        @* Admin-Wartungsfunktion bewusst unauffällig am Seitenende statt prominent oben. *@
+        <div class="border-top pt-3 mt-4 d-flex flex-wrap align-items-center gap-2">
+            <span class="tb-muted small">Administration:</span>
+            <form asp-action="GenerateMissingReports" method="post" class="d-inline m-0">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Fehlende Tagesberichte erzeugen</button>
+            </form>
+            <span class="tb-muted small">Erzeugt fehlende Tagesberichte für alle aktiven Benutzer (ab März 2026 bis gestern).</span>
+        </div>
+    }
 </div>

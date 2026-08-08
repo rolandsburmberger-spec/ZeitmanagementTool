@@ -7,7 +7,7 @@ namespace ZeitmanagementTool.Models
     {
         public int Id { get; set; }
 
-        [Required(ErrorMessage = "Name ist erforderlich.")]
+        [Required(ErrorMessage = "Bitte geben Sie einen Kundennamen ein.")]
         [StringLength(100, ErrorMessage = "Der Name darf maximal 100 Zeichen lang sein.")]
         [RegularExpression(@".*\S.*", ErrorMessage = "Bitte geben Sie einen gültigen Kundennamen ein.")]
         public string Name { get; set; } = string.Empty;

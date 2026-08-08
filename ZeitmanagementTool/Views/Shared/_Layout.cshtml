@@ -9,14 +9,6 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/ZeitmanagementTool.styles.css" asp-append-version="true" />
-    <style>
-        @@media (min-width: 576px) {
-            .navbar .nav-item.dropdown:not(#notification-wrapper):hover > .dropdown-menu {
-                display: block;
-                margin-top: 0;
-            }
-        }
-    </style>
 </head>
 <body>
     <header>
@@ -30,13 +22,15 @@
                 <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
                     <ul class="navbar-nav flex-grow-1">
                         <li class="nav-item">
-                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Dashboard</a>
                         </li>
                         @if (User.Identity?.IsAuthenticated ?? false)
                         {
-                            <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle" asp-area="" asp-controller="Aufgaben" asp-action="Index" id="aufgabenDropdown" role="button" aria-expanded="false">
-                                    Aufgaben
+                            <li class="nav-item dropdown d-flex align-items-center">
+                                <a class="nav-link pe-1" asp-area="" asp-controller="Aufgaben" asp-action="Index">Aufgaben</a>
+                                <a class="nav-link dropdown-toggle px-1" href="#" id="aufgabenDropdown" role="button"
+                                   data-bs-toggle="dropdown" aria-expanded="false">
+                                    <span class="visually-hidden">Aufgaben-Untermenü öffnen</span>
                                 </a>
                                 <ul class="dropdown-menu" aria-labelledby="aufgabenDropdown">
                                     <li><a class="dropdown-item" asp-area="" asp-controller="Aufgaben" asp-action="Archiv">Aufgabenarchiv</a></li>
@@ -54,12 +48,17 @@
                             <li class="nav-item">
                                 <a class="nav-link" asp-area="" asp-controller="Tagesberichte" asp-action="Index">Tagesberichte</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-controller="Zeiterfassungen" asp-action="Index">Zeiterfassung</a>
+                            </li>
                         }
                         @if (User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Manager))
                         {
-                            <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle" asp-area="" asp-controller="Kunden" asp-action="Index" id="kundenDropdown" role="button" aria-expanded="false">
-                                    Kunden
+                            <li class="nav-item dropdown d-flex align-items-center">
+                                <a class="nav-link pe-1" asp-area="" asp-controller="Kunden" asp-action="Index">Kunden</a>
+                                <a class="nav-link dropdown-toggle px-1" href="#" id="kundenDropdown" role="button"
+                                   data-bs-toggle="dropdown" aria-expanded="false">
+                                    <span class="visually-hidden">Kunden-Untermenü öffnen</span>
                                 </a>
                                 <ul class="dropdown-menu" aria-labelledby="kundenDropdown">
                                     <li><a class="dropdown-item" asp-area="" asp-controller="Kunden" asp-action="Archiv">Kundenarchiv</a></li>
@@ -111,6 +110,22 @@
         {
             <div class="alert alert-warning alert-dismissible fade show mt-2" role="alert">
                 <strong>Zeiterfassung unterbrochen!</strong> Die Zeiterfassung f&uuml;r <em>@zombieAufgabe</em> wurde beim letzten Sitzungsende unterbrochen. Bitte &uuml;ber das Timer-Widget fortsetzen oder die Unterbrechungszeit abziehen.
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Schlie&szlig;en"></button>
+            </div>
+        }
+        @* Zeiterfassungs-Meldungen global anzeigen, damit sie direkt auf der Seite erscheinen,
+           auf der die Aktion ausgelöst wurde (z. B. Stop über das Timer-Widget). *@
+        @if (TempData["TrackingMessage"] is string globalTrackingMessage)
+        {
+            <div class="alert alert-success alert-dismissible fade show mt-2" role="alert">
+                @globalTrackingMessage
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Schlie&szlig;en"></button>
+            </div>
+        }
+        @if (ViewData["TrackingErrorLokal"] == null && TempData["TrackingError"] is string globalTrackingError)
+        {
+            <div class="alert alert-danger alert-dismissible fade show mt-2" role="alert">
+                @globalTrackingError
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Schlie&szlig;en"></button>
             </div>
         }

@@ -78,6 +78,9 @@ namespace ZeitmanagementTool.Controllers
             _context.Kommentare.Add(kommentar);
             await _context.SaveChangesAsync();
 
+            // Sichtbares Feedback: Wer wurde durch den Kommentar benachrichtigt?
+            var kommentarMessage = "Kommentar gespeichert.";
+
             if (IsEmployeeOnly() && model.ManagerBenachrichtigen)
             {
                 var author = await _userManager.FindByIdAsync(currentUserId);
@@ -94,8 +97,41 @@ namespace ZeitmanagementTool.Controllers
                     LinkUrl = $"/Aufgaben/Details/{aufgabe.AufgabeId}",
                     EreignisSchluessel = $"comment-{kommentar.KommentarId}"
                 });
+
+                kommentarMessage += " Ersteller und Administratoren wurden benachrichtigt.";
+            }
+            else if (!IsEmployeeOnly())
+            {
+                // Manager/Admin kommentiert: zugewiesene Mitarbeiter benachrichtigen,
+                // damit der Kommentar nicht unbemerkt bleibt.
+                var empfaenger = aufgabe.ZugewieseneBenutzer
+                    .Select(u => (u.Id, Name: u.VollstaendigerName))
+                    .ToList();
+                if (aufgabe.ZugewiesenerBenutzer != null
+                    && empfaenger.All(e => e.Id != aufgabe.ZugewiesenerBenutzer.Id))
+                {
+                    empfaenger.Add((aufgabe.ZugewiesenerBenutzer.Id, aufgabe.ZugewiesenerBenutzer.VollstaendigerName));
+                }
+                empfaenger = empfaenger.Where(e => e.Id != currentUserId).ToList();
+
+                if (empfaenger.Count > 0)
+                {
+                    await _notificationService.NotifyUsersAsync(empfaenger.Select(e => e.Id), new NotificationCreateRequest
+                    {
+                        Titel = "Neuer Kommentar",
+                        Nachricht = $"Zur Aufgabe '{aufgabe.Titel}' wurde ein neuer Kommentar erfasst.",
+                        Typ = "Kommentar",
+                        AufgabeId = aufgabe.AufgabeId,
+                        KommentarId = kommentar.KommentarId,
+                        LinkUrl = $"/Aufgaben/Details/{aufgabe.AufgabeId}",
+                        EreignisSchluessel = $"comment-{kommentar.KommentarId}"
+                    });
+
+                    kommentarMessage += $" {string.Join(", ", empfaenger.Select(e => e.Name))} wurde benachrichtigt.";
+                }
             }
 
+            TempData["KommentarMessage"] = kommentarMessage;
             return RedirectToAction("Details", "Aufgaben", new { id = aufgabeId });
         }
 

@@ -26,8 +26,8 @@
     <span class="detail-label">Zugewiesener Mitarbeiter</span>
     <div class="detail-value">@Model.ZugewiesenerBenutzer?.VollstaendigerName</div>
 
-    <form asp-action="Delete" method="post">
-        <input type="hidden" asp-for="AufgabeId" />
+    <form asp-action="Archivieren" method="post">
+        <input type="hidden" name="id" value="@Model.AufgabeId" />
         <div class="d-flex gap-2 mt-3">
             <button type="submit" class="btn btn-danger">Archivieren</button>
             <a asp-action="Index" class="btn btn-secondary">Abbrechen</a>

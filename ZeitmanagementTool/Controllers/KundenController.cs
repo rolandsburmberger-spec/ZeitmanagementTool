@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using ZeitmanagementTool.Constants;
 using ZeitmanagementTool.Data;
 using ZeitmanagementTool.Models;
+using ZeitmanagementTool.ViewModels.Kunden;
 
 namespace ZeitmanagementTool.Controllers
 {
@@ -66,7 +67,38 @@ namespace ZeitmanagementTool.Controllers
                 return NotFound();
             }
 
-            return View(kunde);
+            // Kontext für die Detailseite: aktive Aufgaben des Kunden, Summe der erfassten
+            // Zeiten und die letzte Aktivität – statt nur des nackten Namens.
+            var aufgaben = await _context.Aufgaben
+                .Where(a => a.KundeId == id && !a.IsArchived)
+                .OrderBy(a => a.Titel)
+                .Select(a => new KundeAufgabeZeileViewModel
+                {
+                    AufgabeId = a.AufgabeId,
+                    Titel = a.Titel,
+                    Status = a.Status,
+                    Faelligkeitsdatum = a.Faelligkeitsdatum
+                })
+                .ToListAsync();
+
+            var zeiten = await _context.Zeiterfassungen
+                .Where(z => z.Aufgabe != null && z.Aufgabe.KundeId == id)
+                .Select(z => new { z.Startzeit, z.Endzeit, z.PauseGesamtSekunden })
+                .ToListAsync();
+
+            var erfassteMinuten = zeiten
+                .Where(z => z.Endzeit.HasValue)
+                .Sum(z => Math.Max(1, (int)Math.Round((z.Endzeit!.Value - z.Startzeit).TotalMinutes) - z.PauseGesamtSekunden / 60));
+
+            var model = new KundeDetailsViewModel
+            {
+                Kunde = kunde,
+                Aufgaben = aufgaben,
+                ErfassteMinutenGesamt = erfassteMinuten,
+                LetzteAktivitaet = zeiten.Count > 0 ? zeiten.Max(z => z.Startzeit) : null
+            };
+
+            return View(model);
         }
 
         public IActionResult Create()
@@ -226,7 +258,9 @@ namespace ZeitmanagementTool.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        public async Task<IActionResult> Delete(int? id)
+        // Bestätigungsseite vor dem Archivieren. Route heißt "Archivieren" (nicht "Delete"),
+        // weil fachlich archiviert und nicht gelöscht wird.
+        public async Task<IActionResult> Archivieren(int? id)
         {
             if (id == null)
             {
@@ -242,9 +276,9 @@ namespace ZeitmanagementTool.Controllers
             return View(kunde);
         }
 
-        [HttpPost, ActionName("Delete")]
+        [HttpPost, ActionName("Archivieren")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteConfirmed(int id)
+        public async Task<IActionResult> ArchivierenBestaetigt(int id)
         {
             var kunde = await _context.Kunden.FirstOrDefaultAsync(k => k.Id == id);
             if (kunde == null)
@@ -284,6 +318,8 @@ namespace ZeitmanagementTool.Controllers
             }
 
             TempData["KundeMessage"] = $"Kunde '{kunde.Name}' wurde archiviert.";
+            // Ermöglicht den "Rückgängig"-Link in der Erfolgsmeldung der Liste.
+            TempData["KundeUndoId"] = id;
             return RedirectToAction(nameof(Index));
         }
 
@@ -297,7 +333,7 @@ namespace ZeitmanagementTool.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Restore(int id)
+        public async Task<IActionResult> Restore(int id, string? redirectTo = null)
         {
             var kunde = await _context.Kunden.FirstOrDefaultAsync(k => k.Id == id);
             if (kunde == null)
@@ -313,7 +349,10 @@ namespace ZeitmanagementTool.Controllers
                 TempData["KundeMessage"] = $"Kunde '{kunde.Name}' wurde wiederhergestellt.";
             }
 
-            return RedirectToAction(nameof(Archiv));
+            // Beim "Rückgängig" aus der aktiven Liste dort bleiben, sonst zurück ins Archiv.
+            return string.Equals(redirectTo, "Index", StringComparison.OrdinalIgnoreCase)
+                ? RedirectToAction(nameof(Index))
+                : RedirectToAction(nameof(Archiv));
         }
     }
 }

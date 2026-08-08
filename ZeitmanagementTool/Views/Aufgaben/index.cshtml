@@ -21,7 +21,18 @@
 
 @if (TempData["AufgabeMessage"] is string aufgabeMessage)
 {
-    <div class="alert alert-success">@aufgabeMessage</div>
+    <div class="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>@aufgabeMessage</span>
+        @if (TempData["AufgabeUndoId"] is int undoId)
+        {
+            <form asp-action="Restore" method="post" class="m-0">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@undoId" />
+                <input type="hidden" name="redirectTo" value="Index" />
+                <button type="submit" class="btn btn-sm btn-outline-success">Rückgängig machen</button>
+            </form>
+        }
+    </div>
 }
 
 @if (ViewData["AktiverFilter"] is string aktiverFilter)
@@ -79,8 +90,19 @@
     </div>
 }
 
+@{
+    // Erkennung aktiver Filter für ehrliche Leerzustände und die Trefferanzahl.
+    var hatSuchfilter = !string.IsNullOrEmpty(ViewData["Suchbegriff"] as string)
+        || !string.IsNullOrEmpty(Context.Request.Query["status"])
+        || !string.IsNullOrEmpty(Context.Request.Query["prioritaet"])
+        || !string.IsNullOrEmpty(Context.Request.Query["kundeId"])
+        || !string.IsNullOrEmpty(Context.Request.Query["mitarbeiterId"]);
+}
+
+<div class="text-muted small mb-2">@aufgaben.Count @(aufgaben.Count == 1 ? "Aufgabe" : "Aufgaben")</div>
+
 <div class="table-responsive">
-    <table class="table ztm-table mb-0">
+    <table class="table ztm-table ztm-table-stack mb-0">
         <thead>
             <tr>
                 <th>Titel</th>
@@ -95,12 +117,20 @@
         <tbody>
             @if (!aufgaben.Any())
             {
-                var leertext = ViewData["AktiverFilter"] as string == "Überfällige Aufgaben"
-                    ? "Aktuell gibt es keine überfälligen Aufgaben."
-                    : "Keine Aufgaben vorhanden.";
+                var leertext = hatSuchfilter
+                    ? "Keine Treffer für Ihre Filter."
+                    : ViewData["AktiverFilter"] as string == "Überfällige Aufgaben"
+                        ? "Aktuell gibt es keine überfälligen Aufgaben."
+                        : "Keine Aufgaben vorhanden.";
 
                 <tr>
-                    <td colspan="7" class="text-muted fst-italic py-4 text-center">@leertext</td>
+                    <td colspan="7" class="text-muted fst-italic py-4 text-center">
+                        @leertext
+                        @if (hatSuchfilter)
+                        {
+                            <a asp-action="Index" asp-route-filter="@(ViewData["Filter"] as string)" class="ms-1">Filter zurücksetzen</a>
+                        }
+                    </td>
                 </tr>
             }
             else
@@ -134,33 +164,59 @@
                     }
 
                     <tr>
-                        <td class="fw-medium">@item.Titel</td>
-                        <td>
+                        <td class="fw-medium" data-label="Titel">@item.Titel</td>
+                        <td data-label="Priorität">
                             <span class="@prioBadge" title="@item.Prioritaet">@prioLabel</span>
                         </td>
-                        <td>
+                        <td data-label="Status">
                             <span class="@statusBadge">@item.Status</span>
                         </td>
-                        <td>@item.Kunde?.Name</td>
-                        <td>@item.ZugewiesenerBenutzer?.VollstaendigerName</td>
-                        <td class="@faelligkeitsCss">
-                            @(item.Faelligkeitsdatum?.ToString("dd.MM.yyyy") ?? "—")
-                            @if (tageUeberfaellig is int ueberfaellig)
+                        <td data-label="Kunde">@item.Kunde?.Name</td>
+                        <td data-label="Zugewiesen an">
+                            @{
+                                // Alle Zugewiesenen einsammeln (Hauptzuweisung + weitere), Duplikate vermeiden.
+                                var zugewiesene = new List<string>();
+                                if (item.ZugewiesenerBenutzer != null)
+                                {
+                                    zugewiesene.Add(item.ZugewiesenerBenutzer.VollstaendigerName);
+                                }
+                                foreach (var weitere in item.ZugewieseneBenutzer)
+                                {
+                                    if (weitere.Id != item.ZugewiesenerBenutzerId)
+                                    {
+                                        zugewiesene.Add(weitere.VollstaendigerName);
+                                    }
+                                }
+                            }
+                            @if (zugewiesene.Count == 0)
                             {
-                                <span class="badge bg-danger ms-1">@(ueberfaellig == 1 ? "1 Tag überfällig" : $"{ueberfaellig} Tage überfällig")</span>
+                                <span class="text-muted">—</span>
+                            }
+                            else
+                            {
+                                @zugewiesene[0]
+                                @if (zugewiesene.Count > 1)
+                                {
+                                    <span class="badge bg-secondary ms-1" title="@string.Join(", ", zugewiesene.Skip(1))">+@(zugewiesene.Count - 1)</span>
+                                }
                             }
                         </td>
-                        <td>
+                        <td class="@faelligkeitsCss" data-label="Fällig">
+                            <span>
+                                @(item.Faelligkeitsdatum?.ToString("dd.MM.yyyy") ?? "—")
+                                @if (tageUeberfaellig is int ueberfaellig)
+                                {
+                                    <span class="badge bg-danger ms-1">@(ueberfaellig == 1 ? "1 Tag überfällig" : $"{ueberfaellig} Tage überfällig")</span>
+                                }
+                            </span>
+                        </td>
+                        <td data-label="">
                             <div class="d-flex gap-1 flex-nowrap">
                                 <a asp-action="Details" asp-route-id="@item.AufgabeId" class="btn btn-sm btn-outline-primary">Details</a>
                                 @if (kannVerwalten)
                                 {
                                     <a asp-action="Edit" asp-route-id="@item.AufgabeId" class="btn btn-sm btn-outline-secondary">Bearbeiten</a>
-                                    <form asp-action="Archive" method="post" class="m-0">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@item.AufgabeId" />
-                                        <button type="submit" class="btn btn-sm btn-outline-danger">Archivieren</button>
-                                    </form>
+                                    <a asp-action="Archivieren" asp-route-id="@item.AufgabeId" class="btn btn-sm btn-outline-danger">Archivieren</a>
                                 }
                                 else
                                 {
@@ -185,16 +241,18 @@
 
     private static string PrioLabel(string? prioritaet) =>
         (prioritaet ?? string.Empty).Trim().ToLowerInvariant() switch {
-            "hoch"    => "H",
-            "niedrig" => "N",
-            _         => "M"
+            "hoch"    => "Hoch",
+            "niedrig" => "Niedrig",
+            _         => "Mittel"
         };
 
     private static string StatusBadgeClass(object? status) =>
         (status?.ToString() ?? string.Empty).Trim().ToLowerInvariant() switch {
-            "offen"           => "status-badge status-offen",
-            "in bearbeitung"  => "status-badge status-inbearbeitung",
-            "abgeschlossen"   => "status-badge status-abgeschlossen",
-            _                 => "status-badge status-archiviert"
+            "offen"            => "status-badge status-offen",
+            "in bearbeitung"   => "status-badge status-inbearbeitung",
+            "bereit zum testen" => "status-badge status-fertig",
+            "erledigt"         => "status-badge status-abgeschlossen",
+            "abgeschlossen"    => "status-badge status-abgeschlossen",
+            _                  => "status-badge status-archiviert"
         };
 }

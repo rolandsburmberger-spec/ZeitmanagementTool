@@ -67,6 +67,53 @@ namespace ZeitmanagementTool.Controllers
             var userId = _userManager.GetUserId(User);
             var letzteBenachrichtigungen = new List<HomeBenachrichtigungEintragViewModel>();
 
+            // "Meine Zeit"-Kachel: erfasste Minuten heute und in der laufenden Woche (ab Montag)
+            // sowie die zuletzt erfasste Aufgabe als schneller Einstieg in die Zeiterfassung.
+            var erfassteMinutenHeute = 0;
+            var erfassteMinutenWoche = 0;
+            int? letzteAufgabeId = null;
+            string? letzteAufgabeTitel = null;
+
+            if (!string.IsNullOrWhiteSpace(userId))
+            {
+                // Gebuchte Zeit aus den eigenen Tagesbericht-Einträgen; technische Marker
+                // ([SYSTEM-SAVED], [AUTO-STATUS]) und Auffüll-Buchungen ([AUTO-BOOKING]) zählen nicht.
+                var wochenStart = heute.AddDays(-(((int)heute.DayOfWeek + 6) % 7));
+                var eintraege = await _context.TagesberichtEintraege
+                    .Where(e => e.Tagesbericht!.UserId == userId
+                                && e.Von >= wochenStart
+                                && !e.Titel.StartsWith("[SYSTEM-SAVED]")
+                                && !e.Titel.StartsWith("[AUTO-STATUS]")
+                                && !e.Titel.StartsWith("[AUTO-BOOKING]"))
+                    .Select(e => new { e.Von, e.DauerMinuten })
+                    .ToListAsync();
+                erfassteMinutenHeute = eintraege.Where(e => e.Von.Date == heute).Sum(e => e.DauerMinuten);
+                erfassteMinutenWoche = eintraege.Sum(e => e.DauerMinuten);
+
+                var letzteZeiterfassung = await _context.Zeiterfassungen
+                    .Include(z => z.Aufgabe)
+                    .Where(z => z.BenutzerId == userId
+                                && z.Aufgabe != null
+                                && !z.Aufgabe.IsArchived
+                                && z.Aufgabe.Status != Aufgabe.StatusErledigt)
+                    .OrderByDescending(z => z.Startzeit)
+                    .FirstOrDefaultAsync();
+                letzteAufgabeId = letzteZeiterfassung?.AufgabeId;
+                letzteAufgabeTitel = letzteZeiterfassung?.Aufgabe?.Titel;
+
+                // Fallback: Ohne eigene Zeiterfassung die neueste offene Aufgabe anbieten,
+                // damit der Einstieg in die Zeiterfassung immer einen Klick entfernt ist.
+                if (letzteAufgabeId == null)
+                {
+                    var neuesteOffene = await offeneAufgabenQuery
+                        .OrderByDescending(a => a.Erstellungsdatum)
+                        .Select(a => new { a.AufgabeId, a.Titel })
+                        .FirstOrDefaultAsync();
+                    letzteAufgabeId = neuesteOffene?.AufgabeId;
+                    letzteAufgabeTitel = neuesteOffene?.Titel;
+                }
+            }
+
             if (!string.IsNullOrWhiteSpace(userId))
             {
                 var notifications = await _notificationService.GetLatestForUserAsync(userId, 5);
@@ -88,6 +135,10 @@ namespace ZeitmanagementTool.Controllers
                 IstAdminOderManager = true,
                 OffeneAufgaben = offeneAufgaben,
                 UeberfaelligeAufgaben = ueberfaelligeAufgaben,
+                ErfassteMinutenHeute = erfassteMinutenHeute,
+                ErfassteMinutenWoche = erfassteMinutenWoche,
+                LetzteAufgabeId = letzteAufgabeId,
+                LetzteAufgabeTitel = letzteAufgabeTitel,
                 LetzteBenachrichtigungen = letzteBenachrichtigungen
             };
 

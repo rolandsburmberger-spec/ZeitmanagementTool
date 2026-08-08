@@ -165,5 +165,25 @@
                 localStorage.removeItem(storageKey);
             });
         }
+
+        // Solange das Widget aktiv ist, unten Platz schaffen, damit es keine
+        // Seiteninhalte am Seitenende verdeckt.
+        document.body.classList.add('has-tracking-overlay');
+
+        // Auf der Aufgabendetailseite der laufenden Aufgabe gibt es dieselben
+        // Bedienelemente bereits in der Zeiterfassungs-Karte. Ist die Karte im
+        // Viewport sichtbar, wird das Widget ausgeblendet (sonst zwei identische
+        // Bedienleisten übereinander).
+        var karte = document.getElementById('zeiterfassung-karte');
+        if (karte && overlay && minimizedEl
+            && karte.getAttribute('data-aufgabe-id') === '@Model.AufgabeId'
+            && 'IntersectionObserver' in window) {
+            var suppressObserver = new IntersectionObserver(function (entries) {
+                var sichtbar = entries[0].isIntersecting;
+                overlay.classList.toggle('tracking-overlay--suppressed', sichtbar);
+                minimizedEl.classList.toggle('tracking-overlay--suppressed', sichtbar);
+            }, { threshold: 0.35 });
+            suppressObserver.observe(karte);
+        }
     })();
 </script>

@@ -19,7 +19,7 @@
 
         <div class="mb-3">
             <label asp-for="Titel" class="form-label"></label>
-            <input asp-for="Titel" class="form-control" />
+            <input asp-for="Titel" class="form-control" autofocus />
             <span asp-validation-for="Titel" class="text-danger"></span>
         </div>
 
@@ -46,7 +46,7 @@
             </div>
             <div class="col-md-4">
                 <label asp-for="Faelligkeitsdatum" class="form-label"></label>
-                <input asp-for="Faelligkeitsdatum" type="date" class="form-control" />
+                <input asp-for="Faelligkeitsdatum" type="date" class="form-control" min="@DateTime.Today.ToString("yyyy-MM-dd")" />
                 <span asp-validation-for="Faelligkeitsdatum" class="text-danger"></span>
             </div>
         </div>
@@ -62,6 +62,7 @@
                 </button>
             </div>
             <span asp-validation-for="KundeId" class="text-danger"></span>
+            <div id="kundeHinweis" class="text-muted small mt-1" role="status"></div>
         </div>
 
         <div class="mb-3">
@@ -77,7 +78,9 @@
                         <span class="employee-name">@employee.Text</span>
                         <button type="button"
                                 class="btn btn-sm @(isSelected ? "btn-outline-danger" : "btn-outline-primary") js-employee-toggle"
-                                data-employee-id="@employee.Value">
+                                data-employee-id="@employee.Value"
+                                data-name="@employee.Text"
+                                aria-label="@(isSelected ? $"{employee.Text} entfernen" : $"{employee.Text} zuweisen")">
                             @(isSelected ? "−" : "+")
                         </button>
                     </div>
@@ -87,7 +90,7 @@
         </div>
 
         <div class="mb-3">
-            <label class="form-label">Weitere Manager (Mit-Ersteller)</label>
+            <label class="form-label">Weitere Manager</label>
             <div id="selectedManagersContainer"></div>
             @if (managerOptions.Count == 0)
             {
@@ -105,7 +108,9 @@
                             <span class="employee-name">@manager.Text</span>
                             <button type="button"
                                     class="btn btn-sm @(isSelected ? "btn-outline-danger" : "btn-outline-primary") js-manager-toggle"
-                                    data-manager-id="@manager.Value">
+                                    data-manager-id="@manager.Value"
+                                    data-name="@manager.Text"
+                                    aria-label="@(isSelected ? $"{manager.Text} entfernen" : $"{manager.Text} zuweisen")">
                                 @(isSelected ? "−" : "+")
                             </button>
                         </div>
@@ -183,14 +188,17 @@
                     const isSelected = row.getAttribute("data-selected") === "true";
                     row.setAttribute("data-selected", isSelected ? "false" : "true");
 
+                    const personName = button.getAttribute("data-name") || "";
                     if (isSelected) {
                         button.textContent = "+";
+                        button.setAttribute("aria-label", personName + " zuweisen");
                         button.classList.remove("btn-outline-danger");
                         button.classList.add("btn-outline-primary");
                         row.classList.remove("employee-row--selected");
                         row.classList.add("employee-row--available");
                     } else {
                         button.textContent = "−";
+                        button.setAttribute("aria-label", personName + " entfernen");
                         button.classList.remove("btn-outline-primary");
                         button.classList.add("btn-outline-danger");
                         row.classList.remove("employee-row--available");
@@ -294,6 +302,14 @@
                     }
                     kundeSelect.value = idValue;
                     kundeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+
+                    // Transparenz statt stillem Schließen: sagen, was passiert ist (B5).
+                    const hinweisBox = document.getElementById("kundeHinweis");
+                    if (hinweisBox) {
+                        hinweisBox.textContent = payload.existed
+                            ? "Kunde '" + payload.name + "' existiert bereits und wurde ausgewählt."
+                            : "Kunde '" + payload.name + "' wurde angelegt und ausgewählt.";
+                    }
                     modal.hide();
                 } catch (err) {
                     errorBox.textContent = "Netzwerkfehler beim Speichern.";

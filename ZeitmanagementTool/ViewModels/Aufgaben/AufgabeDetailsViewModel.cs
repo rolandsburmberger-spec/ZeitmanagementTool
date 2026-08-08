@@ -32,6 +32,7 @@ namespace ZeitmanagementTool.ViewModels.Aufgaben
         public int PauseGesamtMinuten { get; init; }
         public int PauseGesamtSekunden { get; init; }
         public int NettoMinuten { get; init; }
+        public int TagesberichtId { get; init; }
         public bool IstAktiv { get; init; }
         public bool IstPausiert { get; init; }
         public bool IstUnterbrochen { get; init; }

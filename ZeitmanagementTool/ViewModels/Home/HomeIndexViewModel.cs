@@ -5,6 +5,10 @@ namespace ZeitmanagementTool.ViewModels.Home
         public bool IstAdminOderManager { get; init; }
         public int OffeneAufgaben { get; init; }
         public int UeberfaelligeAufgaben { get; init; }
+        public int ErfassteMinutenHeute { get; init; }
+        public int ErfassteMinutenWoche { get; init; }
+        public int? LetzteAufgabeId { get; init; }
+        public string? LetzteAufgabeTitel { get; init; }
         public IReadOnlyList<HomeBenachrichtigungEintragViewModel> LetzteBenachrichtigungen { get; init; } = [];
     }
 

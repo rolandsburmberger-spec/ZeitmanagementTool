@@ -2,6 +2,27 @@
 // Submit-Buttons gesperrt, damit Mehrfachklicks keine doppelten Anfragen auslösen.
 // Der Timeout stellt sicher, dass der Button-Wert noch mit serialisiert wird und
 // clientseitig abgelehnte Submits (jQuery Validation, preventDefault) nicht sperren.
+// Pflichtfeld-Marker: Labels von Required-Feldern bekommen einen roten Stern,
+// damit man vor dem Absenden sieht, welche Felder erforderlich sind.
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('label[for]').forEach(function (label) {
+        var field = document.getElementById(label.htmlFor);
+        if (!field) {
+            return;
+        }
+        if (field.type === 'checkbox' || field.type === 'radio' || field.type === 'hidden') {
+            return;
+        }
+        if (field.hasAttribute('data-val-required') || field.hasAttribute('required')) {
+            var marker = document.createElement('span');
+            marker.className = 'required-marker';
+            marker.setAttribute('aria-hidden', 'true');
+            marker.textContent = '*';
+            label.appendChild(marker);
+        }
+    });
+});
+
 document.addEventListener('submit', function (e) {
     var form = e.target;
     if (!(form instanceof HTMLFormElement)) {

@@ -18,10 +18,12 @@
     var ownActiveTracking = Model.Zeiterfassungen.FirstOrDefault(z => z.IstAktiv && z.BenutzerId == Model.CurrentUserId);
 
     string StatusBadgeClass(string? status) => (status ?? string.Empty).Trim().ToLowerInvariant() switch {
-        "offen"           => "status-badge status-offen",
-        "in bearbeitung"  => "status-badge status-inbearbeitung",
-        "abgeschlossen"   => "status-badge status-abgeschlossen",
-        _                 => "status-badge status-archiviert"
+        "offen"            => "status-badge status-offen",
+        "in bearbeitung"   => "status-badge status-inbearbeitung",
+        "bereit zum testen" => "status-badge status-fertig",
+        "erledigt"         => "status-badge status-abgeschlossen",
+        "abgeschlossen"    => "status-badge status-abgeschlossen",
+        _                  => "status-badge status-archiviert"
     };
 
     string PrioBadgeClass(string? prio) => (prio ?? string.Empty).Trim().ToLowerInvariant() switch {
@@ -29,6 +31,10 @@
         "niedrig"=> "prio-badge prio-niedrig",
         _        => "prio-badge prio-mittel"
     };
+
+    // Einheitliches Dauerformat: unter einer Stunde "12 Min.", sonst "7:58 Std."
+    static string FormatMinuten(int minuten) =>
+        minuten < 60 ? $"{minuten} Min." : $"{minuten / 60}:{minuten % 60:00} Std.";
 }
 
 <div class="py-2">
@@ -38,11 +44,7 @@
             @if (kannVerwalten && !istArchiviert)
             {
                 <a asp-action="Edit" asp-route-id="@aufgabe.AufgabeId" class="btn btn-outline-secondary btn-sm">Bearbeiten</a>
-                <form asp-action="Archive" method="post" class="m-0">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="id" value="@aufgabe.AufgabeId" />
-                    <button type="submit" class="btn btn-outline-danger btn-sm">Archivieren</button>
-                </form>
+                <a asp-action="Archivieren" asp-route-id="@aufgabe.AufgabeId" class="btn btn-outline-danger btn-sm">Archivieren</a>
             }
             @if (istArchiviert)
             {
@@ -82,9 +84,17 @@
                     <div class="alert alert-info py-2">Diese Aufgabe ist archiviert und nur noch lesbar.</div>
                 }
 
-                @if (TempData["TrackingMessage"] is string trackingMessage)
+                @* TrackingMessage wird global im Layout angezeigt; TrackingError hier lokal,
+                   weil die Meldung einen Kontext-Link auf die laufende Aufgabe enthalten kann. *@
+                @{ ViewData["TrackingErrorLokal"] = true; }
+                @if (TempData["StatusMessage"] is string statusMessage)
                 {
-                    <div class="alert alert-success py-2">@trackingMessage</div>
+                    <div class="alert alert-success py-2">@statusMessage</div>
+                }
+
+                @if (TempData["KommentarMessage"] is string kommentarMessage)
+                {
+                    <div class="alert alert-success py-2">@kommentarMessage</div>
                 }
 
                 @if (TempData["TrackingError"] is string trackingError)
@@ -147,12 +157,11 @@
                             Type = "tageseintrag",
                             TageseintragItem = e
                         });
-                    // Verlauf chronologisch ASC (älteste zuerst), damit Kommentare, Zeiterfassungen
-                    // und Tagesberichts-Einträge zeitlich nachvollziehbar gemischt erscheinen.
+                    // Verlauf neueste zuerst – konsistent mit der Tagesbericht-Liste.
                     var events = timeEvents
                         .Concat(commentEvents)
                         .Concat(tageseintragEvents)
-                        .OrderBy(x => x.Time)
+                        .OrderByDescending(x => x.Time)
                         .ToList();
                 }
 
@@ -174,7 +183,7 @@
                                         <div>
                                             <div><strong>@tracking.BenutzerName</strong> · @tracking.Startzeit.ToString("dd.MM.yyyy")</div>
                                             <div class="timeline-meta">
-                                                @tracking.Startzeit.ToString("HH:mm") - @(tracking.Endzeit?.ToString("HH:mm") ?? "läuft") · Unterbrechung: @tracking.PauseGesamtMinuten min · Netto: @((tracking.NettoMinuten / 60).ToString("00")):@((tracking.NettoMinuten % 60).ToString("00")) h
+                                                @tracking.Startzeit.ToString("HH:mm") - @(tracking.Endzeit?.ToString("HH:mm") ?? "läuft") · Unterbrechung: @FormatMinuten(tracking.PauseGesamtMinuten) · Netto: @FormatMinuten(tracking.NettoMinuten)
                                                 @if (tracking.IstAktiv)
                                                 {
                                                     <span class="badge bg-success ms-2">@(tracking.IstPausiert ? "Pausiert" : "Läuft")</span>
@@ -186,6 +195,7 @@
                                                 else
                                                 {
                                                     <span class="badge bg-secondary ms-2">Beendet</span>
+                                                    <a asp-controller="Tagesberichte" asp-action="Details" asp-route-id="@tracking.TagesberichtId" class="ms-2">Im Tagesbericht ansehen</a>
                                                 }
                                             </div>
                                         </div>
@@ -256,7 +266,7 @@
                                         <div>
                                             <div><strong>@eintrag.BenutzerName</strong> · @eintrag.Datum.ToString("dd.MM.yyyy")</div>
                                             <div class="timeline-meta">
-                                                @eintrag.Von.ToString("HH:mm") - @eintrag.Bis.ToString("HH:mm") · Dauer: @((nettoMinuten / 60).ToString("00")):@((nettoMinuten % 60).ToString("00")) h
+                                                @eintrag.Von.ToString("HH:mm") - @eintrag.Bis.ToString("HH:mm") · Dauer: @FormatMinuten(nettoMinuten)
                                                 <span class="badge bg-info text-dark ms-2">Tagesbericht</span>
                                             </div>
                                             @if (!string.IsNullOrWhiteSpace(eintrag.Beschreibung))
@@ -286,10 +296,8 @@
                                 <article class="timeline-item">
                                     <div class="d-flex justify-content-between align-items-start gap-2">
                                         <div>
-                                            <div class="timeline-meta">
-                                                <strong>@kommentar.AutorName</strong> · @kommentar.Erstellungsdatum.ToString("dd.MM.yyyy HH:mm")
-                                            </div>
-                                            <p class="comment-text">@kommentar.Inhalt</p>
+                                            <div><strong>@kommentar.AutorName</strong> · @kommentar.Erstellungsdatum.ToString("dd.MM.yyyy HH:mm")</div>
+                                            <p class="comment-text mb-0 mt-1">@kommentar.Inhalt</p>
                                         </div>
 
                                         @if (canManageThisComment)
@@ -388,7 +396,7 @@
                 }
             </aside>
 
-            <aside class="ztm-card">
+            <aside class="ztm-card" id="zeiterfassung-karte" data-aufgabe-id="@aufgabe.AufgabeId">
                 <h3 class="h5 mb-3">Zeiterfassung</h3>
 
                 @if (!istArchiviert && Model.HasInterruptedTracking)

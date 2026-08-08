@@ -1,4 +1,4 @@
-@model ZeitmanagementTool.Models.Kunde
+@model ZeitmanagementTool.ViewModels.Kunden.KundeDetailsViewModel
 
 @{
     ViewData["Title"] = "Kundendetails";
@@ -7,12 +7,65 @@
 <div class="page-header">
     <h1>Kundendetails</h1>
     <div class="page-header-actions">
-        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">Bearbeiten</a>
+        <a asp-action="Edit" asp-route-id="@Model.Kunde.Id" class="btn btn-outline-secondary btn-sm">Bearbeiten</a>
         <a asp-action="Index" class="btn btn-secondary btn-sm">Zurück zur Liste</a>
     </div>
 </div>
 
-<div class="ztm-card" style="max-width: 480px;">
-    <span class="detail-label">Name</span>
-    <div class="detail-value fw-medium fs-5">@Model.Name</div>
+<div class="row g-3">
+    <div class="col-12 col-lg-4">
+        <div class="ztm-card">
+            <span class="detail-label">Name</span>
+            <div class="detail-value fw-medium fs-5">@Model.Kunde.Name</div>
+
+            <span class="detail-label">Erfasste Zeit gesamt</span>
+            <div class="detail-value">@FormatMinuten(Model.ErfassteMinutenGesamt)</div>
+
+            <span class="detail-label">Letzte Aktivität</span>
+            <div class="detail-value">@(Model.LetzteAktivitaet?.ToString("dd.MM.yyyy HH:mm") ?? "Noch keine Zeiterfassung")</div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-8">
+        <div class="ztm-card">
+            <h2 class="h5 mb-3">Aktive Aufgaben (@Model.Aufgaben.Count)</h2>
+            @if (!Model.Aufgaben.Any())
+            {
+                <p class="text-muted fst-italic mb-0">Diesem Kunden sind aktuell keine aktiven Aufgaben zugeordnet.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table ztm-table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Titel</th>
+                                <th>Status</th>
+                                <th>Fälligkeitsdatum</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var aufgabe in Model.Aufgaben)
+                            {
+                                <tr>
+                                    <td class="fw-medium">@aufgabe.Titel</td>
+                                    <td>@aufgabe.Status</td>
+                                    <td>@(aufgabe.Faelligkeitsdatum?.ToString("dd.MM.yyyy") ?? "—")</td>
+                                    <td>
+                                        <a asp-controller="Aufgaben" asp-action="Details" asp-route-id="@aufgabe.AufgabeId" class="btn btn-sm btn-outline-primary">Details</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
 </div>
+
+@functions {
+    private static string FormatMinuten(int minuten) =>
+        minuten < 60 ? $"{minuten} Min." : $"{minuten / 60}:{minuten % 60:00} Std.";
+}

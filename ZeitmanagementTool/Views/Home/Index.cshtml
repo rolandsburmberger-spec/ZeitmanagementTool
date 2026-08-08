@@ -1,7 +1,7 @@
 @model ZeitmanagementTool.ViewModels.Home.HomeIndexViewModel
 
 @{
-    ViewData["Title"] = "Startseite";
+    ViewData["Title"] = "Dashboard";
     var vm = Model ?? new ZeitmanagementTool.ViewModels.Home.HomeIndexViewModel();
 }
 
@@ -12,7 +12,7 @@
     </div>
 
     <div class="row g-3 mb-4">
-        <div class="col-12 col-md-6">
+        <div class="col-12 col-md-4">
             <div class="card h-100 ztm-card stat-card">
                 <div class="card-body">
                     <div class="stat-label">Offene Aufgaben</div>
@@ -22,12 +22,32 @@
             </div>
         </div>
 
-        <div class="col-12 col-md-6">
+        <div class="col-12 col-md-4">
             <div class="card h-100 ztm-card stat-card border-danger">
                 <div class="card-body">
                     <div class="stat-label">Überfällige Aufgaben</div>
                     <div class="stat-number text-danger">@vm.UeberfaelligeAufgaben</div>
                     <a asp-controller="Aufgaben" asp-action="Index" asp-route-filter="overdue" class="btn btn-sm btn-outline-danger">Anzeigen</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="card h-100 ztm-card stat-card">
+                <div class="card-body">
+                    <div class="stat-label">Erfasste Zeit heute</div>
+                    <div class="stat-number">@FormatMinuten(vm.ErfassteMinutenHeute)</div>
+                    <div class="text-muted small mb-2">Diese Woche: @FormatMinuten(vm.ErfassteMinutenWoche)</div>
+                    @if (vm.LetzteAufgabeId is int letzteAufgabeId)
+                    {
+                        <a asp-controller="Aufgaben" asp-action="Details" asp-route-id="@letzteAufgabeId"
+                           class="btn btn-sm btn-primary"
+                           title="Zuletzt erfasst: @vm.LetzteAufgabeTitel">Zeiterfassung starten</a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Aufgaben" asp-action="Index" class="btn btn-sm btn-outline-primary">Aufgabe wählen</a>
+                    }
                 </div>
             </div>
         </div>
@@ -59,7 +79,8 @@
                             {
                                 <a asp-controller="Benachrichtigungen" asp-action="Open" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Öffnen</a>
                             }
-                            <form asp-controller="Benachrichtigungen" asp-action="Delete" method="post" class="m-0">
+                            <form asp-controller="Benachrichtigungen" asp-action="Delete" method="post" class="m-0"
+                                  onsubmit="return confirm('Benachrichtigung wirklich löschen?');">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@item.Id" />
                                 <button type="submit" class="btn btn-sm btn-outline-danger">Löschen</button>
@@ -77,4 +98,9 @@ else
         <h1 class="display-5 fw-semibold">Willkommen</h1>
         <p class="text-muted">ZeitmanagementTool – Ihre Aufgaben und Zeiten immer im Blick.</p>
     </div>
+}
+
+@functions {
+    private static string FormatMinuten(int minuten) =>
+        minuten < 60 ? $"{minuten} Min." : $"{minuten / 60}:{minuten % 60:00} Std.";
 }

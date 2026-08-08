@@ -1127,14 +1127,19 @@ namespace ZeitmanagementTool.Controllers
             var coreEnd = user?.KernzeitEnde ?? new TimeSpan(16, 30, 0);
             var pause = Math.Max(30, user?.StandardPauseMinuten ?? DefaultPauseMinutes);
 
+            // Vorbelegung aus dem Arbeitsprofil ableiten: An Nicht-Arbeitstagen (z. B. Samstag
+            // bei Mo-Fr-Profil) gibt es keine Sollzeit und keine vorbelegten Arbeitszeiten,
+            // damit kein "Fehlende Buchungen" für einen freien Tag ausgewiesen wird.
+            var istArbeitstag = GetWorkingDays(user).Contains(datum.DayOfWeek);
+
             report = new Tagesbericht
             {
                 Datum = datum.Date,
                 Tagesstatus = Tagesbericht.StatusArbeitstag,
-                SollArbeitszeitMinuten = 480,
-                Startzeit = coreStart,
-                Endzeit = coreEnd,
-                PauseMinuten = pause,
+                SollArbeitszeitMinuten = istArbeitstag ? 480 : 0,
+                Startzeit = istArbeitstag ? coreStart : TimeSpan.Zero,
+                Endzeit = istArbeitstag ? coreEnd : TimeSpan.Zero,
+                PauseMinuten = istArbeitstag ? pause : 0,
                 UserId = userId,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
@@ -1567,13 +1572,20 @@ namespace ZeitmanagementTool.Controllers
         private static IReadOnlyList<ZeitsummenZeileViewModel> BuildWeekSums(IEnumerable<Tagesbericht> reports)
         {
             return reports
-                .GroupBy(r => ISOWeek.GetYear(r.Datum) + "-W" + ISOWeek.GetWeekOfYear(r.Datum).ToString("00"))
-                .OrderByDescending(g => g.Key)
-                .Select(g => new ZeitsummenZeileViewModel
+                .GroupBy(r => (Jahr: ISOWeek.GetYear(r.Datum), Woche: ISOWeek.GetWeekOfYear(r.Datum)))
+                .OrderByDescending(g => g.Key.Jahr)
+                .ThenByDescending(g => g.Key.Woche)
+                .Select(g =>
                 {
-                    Label = g.Key,
-                    Stunden = FormatMinutes(g.Sum(CalculateWorkedMinutes)),
-                    BerichteAnzahl = g.Count()
+                    // Lesbares Label statt technischem Wochenschlüssel ("2026-W32").
+                    var montag = ISOWeek.ToDateTime(g.Key.Jahr, g.Key.Woche, DayOfWeek.Monday);
+                    var sonntag = montag.AddDays(6);
+                    return new ZeitsummenZeileViewModel
+                    {
+                        Label = $"KW {g.Key.Woche} ({montag:dd.MM.} – {sonntag:dd.MM.yyyy})",
+                        Stunden = FormatMinutes(g.Sum(CalculateWorkedMinutes)),
+                        BerichteAnzahl = g.Count()
+                    };
                 })
                 .ToList();
         }
@@ -1582,11 +1594,12 @@ namespace ZeitmanagementTool.Controllers
         private static IReadOnlyList<ZeitsummenZeileViewModel> BuildMonthSums(IEnumerable<Tagesbericht> reports)
         {
             return reports
-                .GroupBy(r => $"{r.Datum:yyyy-MM}")
+                .GroupBy(r => new DateTime(r.Datum.Year, r.Datum.Month, 1))
                 .OrderByDescending(g => g.Key)
                 .Select(g => new ZeitsummenZeileViewModel
                 {
-                    Label = g.Key,
+                    // Lesbares Label statt technischem Monatsschlüssel ("2026-08").
+                    Label = g.Key.ToString("MMMM yyyy", new CultureInfo("de-DE")),
                     Stunden = FormatMinutes(g.Sum(CalculateWorkedMinutes)),
                     BerichteAnzahl = g.Count()
                 })
@@ -1637,13 +1650,13 @@ namespace ZeitmanagementTool.Controllers
         }
 
         // Formatiert Minutenwerte für die UI als HH:mm inklusive Vorzeichen bei negativen Differenzen.
+        // Einheitliches Dauerformat: unter einer Stunde "12 Min.", sonst "7:58 Std."
+        // (Uhrzeiten bleiben HH:mm, damit Dauern nicht wie Uhrzeiten gelesen werden.)
         private static string FormatMinutes(int minutes)
         {
             var sign = minutes < 0 ? "-" : string.Empty;
             var abs = Math.Abs(minutes);
-            var hours = abs / 60;
-            var mins = abs % 60;
-            return $"{sign}{hours:00}:{mins:00}";
+            return abs < 60 ? $"{sign}{abs} Min." : $"{sign}{abs / 60}:{abs % 60:00} Std.";
         }
 
         // Formatiert ein Start-/Endzeitfenster für die Anzeige im Berichtskopf und in übersichten.

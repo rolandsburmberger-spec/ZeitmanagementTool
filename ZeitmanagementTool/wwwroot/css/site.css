@@ -115,6 +115,48 @@ body {
     vertical-align: middle;
 }
 
+/* Unter md klappt die Aufgabentabelle in ein Karten-Layout um,
+   damit auf dem Handy nicht horizontal gescrollt werden muss. */
+@media (max-width: 767.98px) {
+    .ztm-table-stack thead { display: none; }
+
+    .ztm-table-stack tbody tr {
+        display: block;
+        border: 1px solid var(--ztm-border);
+        border-radius: var(--ztm-radius);
+        background: var(--ztm-surface);
+        margin-bottom: .75rem;
+        padding: .5rem .75rem;
+        box-shadow: var(--ztm-shadow-sm);
+    }
+
+    .ztm-table-stack tbody tr:hover { background: var(--ztm-surface); }
+
+    .ztm-table-stack tbody td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: .75rem;
+        border: 0;
+        padding: .3rem 0;
+    }
+
+    .ztm-table-stack tbody td::before {
+        content: attr(data-label);
+        font-weight: 600;
+        color: var(--ztm-text-muted);
+        font-size: .72rem;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        flex-shrink: 0;
+    }
+
+    .ztm-table-stack tbody td[data-label=""]::before,
+    .ztm-table-stack tbody td:not([data-label])::before { display: none; }
+
+    .ztm-table-stack tbody td[data-label=""] { justify-content: flex-end; }
+}
+
 /* ---- Filter Bar ---- */
 
 .filter-bar {
@@ -140,6 +182,7 @@ body {
 
 .status-offen          { background: var(--ztm-primary-light); color: #1d4ed8; }
 .status-inbearbeitung  { background: var(--ztm-warning-light);  color: #92400e; }
+.status-fertig         { background: #ede9fe; color: #6d28d9; }
 .status-abgeschlossen  { background: var(--ztm-success-light);  color: #065f46; }
 .status-archiviert     { background: #f1f5f9; color: #64748b; border: 1px solid var(--ztm-border); }
 
@@ -152,15 +195,36 @@ body {
     min-width: 1.9rem;
     height: 1.9rem;
     border-radius: var(--ztm-radius-pill);
-    font-size: .8rem;
-    font-weight: 700;
+    font-size: .775rem;
+    font-weight: 600;
     color: #fff;
-    padding: 0 .45rem;
+    padding: 0 .65rem;
+    white-space: nowrap;
 }
 
 .prio-hoch    { background: #dc2626; }
 .prio-mittel  { background: #d97706; }
 .prio-niedrig { background: #059669; }
+
+/* ---- Formular-Validierung ---- */
+
+/* Ungültige Felder sichtbar umranden. Die Klasse input-validation-error setzt
+   ASP.NET (serverseitig) bzw. jQuery Unobtrusive Validation (clientseitig). */
+.form-control.input-validation-error,
+.form-select.input-validation-error {
+    border-color: var(--ztm-danger);
+}
+
+.form-control.input-validation-error:focus,
+.form-select.input-validation-error:focus {
+    box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem var(--ztm-danger);
+}
+
+/* Pflichtfeld-Marker, wird per JS an Labels von Required-Feldern gehängt. */
+.required-marker {
+    color: var(--ztm-danger);
+    margin-left: 2px;
+}
 
 /* ---- Deadline colors ---- */
 
@@ -184,13 +248,13 @@ body {
     font-weight: 600;
 }
 
+/* Nicht ausgewählt = neutral. Rot würde wie ein Validierungsfehler wirken. */
 .employee-row--available {
-    background: rgba(220, 38, 38, .07);
-    border-color: rgba(220, 38, 38, .25) !important;
+    background: var(--ztm-surface);
 }
 
 .employee-row--available .employee-name {
-    color: #991b1b;
+    color: var(--ztm-text);
 }
 
 /* ---- Detail key-value (Aufgaben-Sidebar) ---- */
@@ -643,6 +707,16 @@ body {
     bottom: 1.25rem;
     right: 1.25rem;
     z-index: 1090;
+}
+
+/* Widget ausgeblendet, solange die Zeiterfassungs-Karte im Viewport sichtbar ist. */
+.tracking-overlay--suppressed {
+    display: none !important;
+}
+
+/* Platz am Seitenende, solange das Timer-Widget aktiv ist. */
+body.has-tracking-overlay {
+    padding-bottom: 200px;
 }
 
 .tracking-overlay-minimized-btn {

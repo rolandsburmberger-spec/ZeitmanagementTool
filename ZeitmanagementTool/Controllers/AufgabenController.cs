@@ -50,9 +50,13 @@ namespace ZeitmanagementTool.Controllers
             var mitarbeiterValue = mitarbeiterId?.Trim();
             var suchbegriffValue = suchbegriff?.Trim();
             var heute = DateTime.Today;
-            var faelligkeitSortValue = string.Equals(faelligkeitSort, "desc", StringComparison.OrdinalIgnoreCase)
-                ? "desc"
-                : "asc";
+            // "prio" = Priorität, dann Fälligkeit (Standard); "asc"/"desc" = rein nach Fälligkeit.
+            var faelligkeitSortValue = (faelligkeitSort?.Trim().ToLowerInvariant()) switch
+            {
+                "asc" => "asc",
+                "desc" => "desc",
+                _ => "prio"
+            };
 
             // Basisabfrage inkl. Navigationen für Liste/Kartenansicht.
             var query = _context.Aufgaben
@@ -185,21 +189,26 @@ namespace ZeitmanagementTool.Controllers
 
             await PopulateAufgabenIndexFilterSelectionsAsync(statusValue, prioritaetValue, kundeId, mitarbeiterValue, faelligkeitSortValue);
 
-            // Management soll alle Aufgaben sehen, sortiert nach Erstellungsdatum und Titel.
-            var sortedQuery = query
-                .OrderBy(a => ((a.Prioritaet ?? string.Empty).ToLower() == "1" || (a.Prioritaet ?? string.Empty).ToLower() == "hoch")
-                    ? 1
-                    : ((a.Prioritaet ?? string.Empty).ToLower() == "3" || (a.Prioritaet ?? string.Empty).ToLower() == "niedrig")
-                        ? 3
-                        : 2);
-
-            if (faelligkeitSortValue == "desc")
+            // Sortierung ehrlich zum Dropdown: "asc"/"desc" sortieren rein nach Fälligkeit,
+            // "prio" (Standard) nach Priorität und innerhalb davon nach Fälligkeit.
+            IOrderedQueryable<Aufgabe> sortedQuery;
+            if (faelligkeitSortValue == "asc")
             {
-                sortedQuery = sortedQuery.ThenByDescending(a => a.Faelligkeitsdatum ?? DateTime.MinValue);
+                sortedQuery = query.OrderBy(a => a.Faelligkeitsdatum ?? DateTime.MaxValue);
+            }
+            else if (faelligkeitSortValue == "desc")
+            {
+                sortedQuery = query.OrderByDescending(a => a.Faelligkeitsdatum ?? DateTime.MinValue);
             }
             else
             {
-                sortedQuery = sortedQuery.ThenBy(a => a.Faelligkeitsdatum ?? DateTime.MaxValue);
+                sortedQuery = query
+                    .OrderBy(a => ((a.Prioritaet ?? string.Empty).ToLower() == "1" || (a.Prioritaet ?? string.Empty).ToLower() == "hoch")
+                        ? 1
+                        : ((a.Prioritaet ?? string.Empty).ToLower() == "3" || (a.Prioritaet ?? string.Empty).ToLower() == "niedrig")
+                            ? 3
+                            : 2)
+                    .ThenBy(a => a.Faelligkeitsdatum ?? DateTime.MaxValue);
             }
 
             var aufgaben = await sortedQuery
@@ -275,6 +284,9 @@ namespace ZeitmanagementTool.Controllers
                 .Where(e => e.AufgabeId == aufgabe.AufgabeId
                             && !e.Titel.StartsWith(TagesberichtAutoBookingPrefix)
                             && !e.Titel.StartsWith(TagesberichtAutoStatusPrefix)
+                            // Auto-Einträge aus der Zeiterfassung ausblenden – die Zeiterfassung selbst
+                            // steht bereits im Verlauf, sonst erscheint jede Buchung doppelt.
+                            && !e.Titel.StartsWith(TagesberichtConstants.AutoTimeEntryPrefix)
                             && e.Titel != TagesberichtSavedMarkerTitle);
 
             if (IsEmployeeOnly())
@@ -330,6 +342,7 @@ namespace ZeitmanagementTool.Controllers
                         PauseGesamtMinuten = z.PauseGesamtMinuten,
                         PauseGesamtSekunden = z.PauseGesamtSekunden,
                         NettoMinuten = z.NettoMinuten,
+                        TagesberichtId = z.TagesberichtId,
                         IstAktiv = z.IstAktiv,
                         IstPausiert = z.IstPausiert,
                         IstUnterbrochen = z.IstUnterbrochen,
@@ -386,7 +399,13 @@ namespace ZeitmanagementTool.Controllers
                 ModelState.AddModelError(nameof(model.Status), "Ungültiger Status.");
             }
 
-            // Weitere serverseitige Validierungen können hier hinzugefügt werden, z.B. Pflichtfelder, Fälligkeitsdatum in der Zukunft, etc.
+            // Plausibilität: Neue Aufgaben dürfen nicht in der Vergangenheit fällig sein.
+            // Beim Bearbeiten bestehender Aufgaben bleibt ein altes Datum bewusst erlaubt.
+            if (model.Faelligkeitsdatum.HasValue && model.Faelligkeitsdatum.Value.Date < DateTime.Today)
+            {
+                ModelState.AddModelError(nameof(model.Faelligkeitsdatum), "Das Fälligkeitsdatum darf nicht in der Vergangenheit liegen.");
+            }
+
             if (!ModelState.IsValid)
             {
                 // Bei Fehlern Select-Listen erneut füllen, damit sie im Formular nicht leer sind.
@@ -614,15 +633,15 @@ namespace ZeitmanagementTool.Controllers
         }
 
         [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Manager}")]
-        // Delete-Ansicht: Nur Management darf Aufgaben löschen. Es wird eine Bestätigungsseite angezeigt, um unbeabsichtigtes Löschen zu verhindern.
-        public async Task<IActionResult> Delete(int? id)
+        // Bestätigungsseite vor dem Archivieren – einheitlicher Weg aus Liste und Detailansicht.
+        // Route heißt bewusst "Archivieren" (nicht "Delete"), weil fachlich archiviert und nicht gelöscht wird.
+        public async Task<IActionResult> Archivieren(int? id)
         {
             if (id == null)
             {
                 return NotFound();
             }
 
-            // Aufgabe mit allen relevanten Navigationseigenschaften laden, damit sie in der Delete-Bestätigungsseite angezeigt werden können.
             var aufgabe = await _context.Aufgaben
                 .Include(a => a.Kunde)
                 .Include(a => a.ZugewiesenerBenutzer)
@@ -636,26 +655,6 @@ namespace ZeitmanagementTool.Controllers
             }
 
             return View(aufgabe);
-        }
-
-        [HttpPost, ActionName("Delete")]
-        [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Manager}")]
-        [ValidateAntiForgeryToken]
-        // POST: Aufgaben/Delete - Verarbeitet die Bestätigung zum Löschen einer Aufgabe. Es wird geprüft, ob die Aufgabe noch existiert, um Fehler zu vermeiden, falls sie bereits gelöscht wurde.
-        public async Task<IActionResult> DeleteConfirmed(int id)
-        {
-            var titel = await _context.Aufgaben
-                .Where(a => a.AufgabeId == id)
-                .Select(a => a.Titel)
-                .FirstOrDefaultAsync();
-
-            var success = await _aufgabenArchivService.ArchiveTaskAsync(id);
-            if (success)
-            {
-                TempData["AufgabeMessage"] = $"Aufgabe '{titel}' wurde archiviert.";
-            }
-
-            return RedirectToAction(nameof(Index));
         }
 
         [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Manager},{RoleNames.Employee}")]
@@ -733,10 +732,11 @@ namespace ZeitmanagementTool.Controllers
 
             var sortOptionen = new List<SelectListItem>
             {
+                new("Priorität, dann Fälligkeit", "prio"),
                 new("Fälligkeit aufsteigend", "asc"),
                 new("Fälligkeit absteigend", "desc")
             };
-            ViewData["FaelligkeitSortOptionen"] = new SelectList(sortOptionen, "Value", "Text", faelligkeitSort ?? "asc");
+            ViewData["FaelligkeitSortOptionen"] = new SelectList(sortOptionen, "Value", "Text", faelligkeitSort ?? "prio");
         }
 
         private async Task PopulateAufgabenArchivFilterSelectionsAsync(string? status, int? kundeId, string? archivedSort)
@@ -763,7 +763,7 @@ namespace ZeitmanagementTool.Controllers
         [HttpPost]
         [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Manager}")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Archive(int id)
+        public async Task<IActionResult> Archivieren(int id)
         {
             var titel = await _context.Aufgaben
                 .Where(a => a.AufgabeId == id)
@@ -774,6 +774,8 @@ namespace ZeitmanagementTool.Controllers
             if (success)
             {
                 TempData["AufgabeMessage"] = $"Aufgabe '{titel}' wurde archiviert.";
+                // Ermöglicht den "Rückgängig"-Link in der Erfolgsmeldung der Liste.
+                TempData["AufgabeUndoId"] = id;
             }
 
             return RedirectToAction(nameof(Index));
@@ -782,7 +784,7 @@ namespace ZeitmanagementTool.Controllers
         [HttpPost]
         [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Manager}")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Restore(int id)
+        public async Task<IActionResult> Restore(int id, string? redirectTo = null)
         {
             await _aufgabenArchivService.RestoreTaskAsync(id);
             var titel = await _context.Aufgaben
@@ -793,7 +795,11 @@ namespace ZeitmanagementTool.Controllers
             {
                 TempData["AufgabeMessage"] = $"Aufgabe '{titel}' wurde wiederhergestellt.";
             }
-            return RedirectToAction(nameof(Archiv));
+
+            // Beim "Rückgängig" aus der aktiven Liste dort bleiben, sonst zurück ins Archiv.
+            return string.Equals(redirectTo, "Index", StringComparison.OrdinalIgnoreCase)
+                ? RedirectToAction(nameof(Index))
+                : RedirectToAction(nameof(Archiv));
         }
 
         [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Manager},{RoleNames.Employee}")]
@@ -893,6 +899,25 @@ namespace ZeitmanagementTool.Controllers
 
             var oldStatus = aufgabe.Status;
             aufgabe.Status = model.Status;
+
+            var statusGeaendert = !string.Equals(oldStatus, model.Status, StringComparison.OrdinalIgnoreCase);
+            if (statusGeaendert)
+            {
+                // Statuswechsel im Aufgabenverlauf festhalten (gleiche Timeline wie Kommentare)
+                // und dem Nutzer bestätigen – vorher passierte beides nicht.
+                _context.Kommentare.Add(new Kommentar
+                {
+                    AufgabeId = aufgabe.AufgabeId,
+                    BenutzerId = _userManager.GetUserId(User) ?? string.Empty,
+                    Inhalt = $"Status geändert: {oldStatus} → {model.Status}",
+                    Erstellungsdatum = DateTime.UtcNow
+                });
+                TempData["StatusMessage"] = $"Status auf '{model.Status}' geändert.";
+            }
+            else
+            {
+                TempData["StatusMessage"] = $"Status ist unverändert '{model.Status}'.";
+            }
 
             var isNowCompleted = aufgabe.IstErledigtStatus();
             var wasCompleted = string.Equals(oldStatus, Aufgabe.StatusFertig, StringComparison.OrdinalIgnoreCase)
@@ -1031,8 +1056,8 @@ namespace ZeitmanagementTool.Controllers
                     continue;
                 }
 
-                var displayName = $"{user.VollstaendigerName} ({user.Email})";
-                result.Add(new SelectListItem(displayName, user.Id));
+                // Nur der Name – die E-Mail-Adresse ist Zeilenrauschen in der Auswahl.
+                result.Add(new SelectListItem(user.VollstaendigerName, user.Id));
             }
 
             return result;
@@ -1059,8 +1084,8 @@ namespace ZeitmanagementTool.Controllers
                     continue;
                 }
 
-                var displayName = $"{user.VollstaendigerName} ({user.Email})";
-                result.Add(new SelectListItem(displayName, user.Id));
+                // Nur der Name – die E-Mail-Adresse ist Zeilenrauschen in der Auswahl.
+                result.Add(new SelectListItem(user.VollstaendigerName, user.Id));
             }
 
             return result;

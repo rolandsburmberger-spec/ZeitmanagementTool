@@ -45,6 +45,11 @@ namespace ZeitmanagementTool.Data
 
             await context.SaveChangesAsync();
 
+            // Gefüllte Tagesberichte und Beispiel-Zeiterfassungen, damit die Demo
+            // nicht mit leerer Berichtsliste und 90 offenen Berichtstagen startet.
+            await EnsureReportsAndEntriesAsync(context, usersByEmail, customersByName);
+            await EnsureTimeTrackingAsync(context, usersByEmail);
+
             await EnsureNotificationsAsync(context, notificationService, usersByEmail);
 
             logger.LogInformation("Vorführdaten vorbereitet. Bereinigte archivierte Aufgaben mit unzulässigem Status: {Count}", correctedArchivedTasks);
@@ -471,7 +476,59 @@ namespace ZeitmanagementTool.Data
             SeedSecondaryUserReports(context, usersByEmail["emp3@zeitmanagement.local"], activeTasks, internCustomer.Id, internTask?.AufgabeId, periodEnd, 5, Tagesbericht.StatusKrank);
             SeedSecondaryUserReports(context, usersByEmail["emp4@zeitmanagement.local"], activeTasks, internCustomer.Id, internTask?.AufgabeId, periodEnd, 4, Tagesbericht.StatusBerufsschule);
 
+            // Der Demo-Zugang ist der Admin: Ohne eigene Berichte wirkt der Tagesberichte-Bereich
+            // beim ersten Öffnen leer ("90 offene Berichtstage"). Deshalb bekommt der Admin
+            // gespeicherte Tagesberichte für alle Arbeitstage seit Beginn des Berichtszeitraums.
+            await SeedAdminReportsAsync(context, activeTasks, internCustomer.Id, periodEnd);
+
             await context.SaveChangesAsync();
+        }
+
+        private static async Task SeedAdminReportsAsync(
+            ApplicationDbContext context,
+            IReadOnlyList<Aufgabe> activeTasks,
+            int internCustomerId,
+            DateTime periodEnd)
+        {
+            var admin = await context.Users.FirstOrDefaultAsync(u => u.Email == "admin@zeitmanagement.local");
+            if (admin == null || activeTasks.Count == 0)
+            {
+                return;
+            }
+
+            admin.KernzeitStart = new TimeSpan(8, 0, 0);
+            admin.KernzeitEnde = new TimeSpan(16, 30, 0);
+            admin.StandardPauseMinuten = 30;
+            admin.ArbeitetMontag = true;
+            admin.ArbeitetDienstag = true;
+            admin.ArbeitetMittwoch = true;
+            admin.ArbeitetDonnerstag = true;
+            admin.ArbeitetFreitag = true;
+            admin.ArbeitetSamstag = false;
+            admin.ArbeitetSonntag = false;
+
+            var vorhandeneBerichte = await context.Tagesberichte
+                .Where(r => r.UserId == admin.Id && r.Datum >= ReportingStartDate && r.Datum <= periodEnd)
+                .ToListAsync();
+            if (vorhandeneBerichte.Count > 0)
+            {
+                context.Tagesberichte.RemoveRange(vorhandeneBerichte);
+                await context.SaveChangesAsync();
+            }
+
+            foreach (var day in BuildWorkingDays(ReportingStartDate, periodEnd, admin))
+            {
+                var report = CreateReport(admin, day, Tagesbericht.StatusArbeitstag);
+                context.Tagesberichte.Add(report);
+
+                var vormittagsTask = PickTaskForUser(activeTasks, admin.Id, day.Day % activeTasks.Count);
+                var nachmittagsTask = PickTaskForUser(activeTasks, admin.Id, (day.Day + 1) % activeTasks.Count);
+                AddManualEntry(context, report, vormittagsTask, day.AddHours(8), day.AddHours(12),
+                    "Projektkoordination", "Abstimmung mit Team und Kunden, Aufgabenplanung aktualisiert.");
+                AddManualEntry(context, report, nachmittagsTask, day.AddHours(12).AddMinutes(30), day.AddHours(16).AddMinutes(30),
+                    "Umsetzung und Review", "Arbeitspakete umgesetzt, Ergebnisse geprüft und dokumentiert.");
+                AddSavedMarkerEntry(context, report, internCustomerId);
+            }
         }
 
         private static async Task<Tagesbericht> GetOrCreateReportAsync(ApplicationDbContext context, ApplicationUser user, DateTime date, string status)
