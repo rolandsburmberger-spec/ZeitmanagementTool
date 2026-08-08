@@ -1,10 +1,16 @@
-﻿using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ZeitmanagementTool.Configuration;
 using ZeitmanagementTool.Data;
 using ZeitmanagementTool.Hubs;
 using ZeitmanagementTool.Models;
 using ZeitmanagementTool.Services;
+
+// Config-Hot-Reload deaktivieren: Für jede appsettings*.json legt der Host sonst einen
+// FileSystemWatcher an. Container-Hosts (z. B. Render) haben enge inotify-Limits pro Host —
+// das lässt den Prozess schon in CreateBuilder abstürzen. Im Betrieb wird Hot-Reload nicht benötigt.
+args = args.Append("--hostBuilder:reloadConfigOnChange=false").ToArray();
 
 // Builder für die Webanwendung erstellen, um Services zu registrieren und die Middleware Pipeline(app.UseHttpsRedirection() bis app.MapControllerRoute()) zu konfigurieren.
 var builder = WebApplication.CreateBuilder(args);
@@ -104,6 +110,18 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("SeedPre
 {
     await PresentationDataSeeder.SeedAsync(app.Services);
 }
+
+// Hinter einem TLS-terminierenden Proxy (z. B. Render, Nginx) sieht die App nur HTTP.
+// X-Forwarded-Proto/-For herstellen, damit HTTPS-Redirect, Cookies und Links das
+// richtige Schema verwenden. KnownNetworks/-Proxies werden geleert, weil die Proxy-IP
+// der Plattform nicht vorab bekannt ist (App nutzt Client-IPs nicht sicherheitsrelevant).
+var forwardedHeaders = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+};
+forwardedHeaders.KnownNetworks.Clear();
+forwardedHeaders.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeaders);
 
 if (!app.Environment.IsDevelopment())
 {
